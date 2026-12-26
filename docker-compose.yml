@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nexar_market
+      POSTGRES_USER: nexar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexar_password}
+    volumes:
+      - nexar_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexar -d nexar_market"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://nexar:${POSTGRES_PASSWORD:-nexar_password}@db:5432/nexar_market
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  bot:
+    build: ./backend
+    restart: unless-stopped
+    command: ["python", "-m", "app.bot"]
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://nexar:${POSTGRES_PASSWORD:-nexar_password}@db:5432/nexar_market
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  nexar_postgres_data:
