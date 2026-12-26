@@ -1,4 +1,6 @@
+import asyncio
 from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
@@ -7,17 +9,26 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from .config import get_settings
 from .database import get_db, init_db
 from .models import User, Order
 from .schemas import TelegramAuthRequest, OrderCreate
 from .security import validate_telegram_init_data, TelegramAuthError
+from .bot import bot, dp
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
-    yield
+
+    bot_task = asyncio.create_task(dp.start_polling(bot))
+
+    try:
+        yield
+    finally:
+        await dp.stop_polling()
+        await bot_task
 
 
 app = FastAPI(title="NEXAR Stars Market API", version="0.2.0", lifespan=lifespan)
