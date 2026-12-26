@@ -87,7 +87,9 @@
         ...options,
         headers: {
           ...(options.headers || {}),
-          ...(options.body ? { "Content-Type": "application/json" } : {})
+          ...(options.body ? {
+            "Content-Type": "application/json"
+          } : {})
         }
       });
     } catch (_) {
@@ -142,7 +144,10 @@
     const isDark = document.body.classList.contains("dark");
 
     try {
-      localStorage.setItem("nexar-theme", isDark ? "dark" : "light");
+      localStorage.setItem(
+        "nexar-theme",
+        isDark ? "dark" : "light"
+      );
     } catch (_) {}
 
     try {
@@ -381,41 +386,47 @@
   // USER INTERFACE
   // ==========================================
 
-  
-function updateUserInterface() {
-  if (!currentUser) return;
+  function updateUserInterface() {
+    if (!currentUser) return;
 
-  const firstName = currentUser.first_name || "Do‘stim";
-  const fullName = [firstName, currentUser.last_name]
-    .filter(Boolean)
-    .join(" ");
+    const firstName = currentUser.first_name || "Do‘stim";
+    const fullName = [
+      firstName,
+      currentUser.last_name
+    ].filter(Boolean).join(" ");
 
-  setText("userName", fullName);
+    setText("userName", fullName);
 
-  const avatar = $("userAvatar");
-  const photoUrl = currentUser.photo_url;
+    const avatar = $("userAvatar");
+    const photoUrl = currentUser.photo_url;
 
-  if (avatar) {
-    avatar.textContent = firstName.trim().charAt(0).toUpperCase() || "N";
-
-    if (photoUrl) {
-      const image = document.createElement("img");
-      image.src = photoUrl;
-      image.alt = "Telegram profile";
-      image.referrerPolicy = "no-referrer";
-      image.onerror = () => {
-        image.remove();
-      };
-
-      avatar.replaceChildren(image);
-    } else {
+    if (avatar) {
       avatar.replaceChildren();
-      avatar.textContent = firstName.trim().charAt(0).toUpperCase() || "N";
-    }
-  }
 
-  setText("balanceAmount", formatMoney(currentUser.balance_uzs));
-}
+      if (photoUrl) {
+        const image = document.createElement("img");
+        image.src = photoUrl;
+        image.alt = "Telegram profile";
+        image.referrerPolicy = "no-referrer";
+
+        image.onerror = () => {
+          image.remove();
+          avatar.textContent =
+            firstName.trim().charAt(0).toUpperCase() || "N";
+        };
+
+        avatar.appendChild(image);
+      } else {
+        avatar.textContent =
+          firstName.trim().charAt(0).toUpperCase() || "N";
+      }
+    }
+
+    setText(
+      "balanceAmount",
+      formatMoney(currentUser.balance_uzs)
+    );
+  }
 
   // ==========================================
   // TELEGRAM AUTHENTICATION
@@ -431,14 +442,35 @@ function updateUserInterface() {
     try {
       const result = await apiRequest("/api/auth/telegram", {
         method: "POST",
-        body: JSON.stringify({ init_data: tg.initData })
+        body: JSON.stringify({
+          init_data: tg.initData
+        })
       });
 
       if (!result.authenticated || !result.user) {
-        throw new Error("Telegram avtorizatsiyasi tasdiqlanmadi.");
+        throw new Error(
+          "Telegram avtorizatsiyasi tasdiqlanmadi."
+        );
       }
 
-      currentUser = result.user;
+      const telegramUser = tg.initDataUnsafe?.user || {};
+
+      const sameUser =
+        String(telegramUser.id) ===
+        String(result.user.telegram_id);
+
+      currentUser = {
+        ...result.user,
+        last_name: sameUser
+          ? telegramUser.last_name || ""
+          : "",
+        photo_url:
+          sameUser &&
+          /^https:\/\//i.test(telegramUser.photo_url || "")
+            ? telegramUser.photo_url
+            : ""
+      };
+
       isAuthenticated = true;
 
       updateUserInterface();
@@ -447,6 +479,8 @@ function updateUserInterface() {
       return true;
     } catch (error) {
       isAuthenticated = false;
+      currentUser = null;
+
       console.error("Authentication error:", error);
 
       showToast(
@@ -460,7 +494,9 @@ function updateUserInterface() {
 
   function authHeaders() {
     if (!tg?.initData || !isAuthenticated) {
-      throw new Error("Avval Mini App'ga Telegram orqali kiring.");
+      throw new Error(
+        "Avval Mini App'ga Telegram orqali kiring."
+      );
     }
 
     return {
@@ -468,7 +504,6 @@ function updateUserInterface() {
     };
   }
 
-  
   // ==========================================
   // PROFILE
   // ==========================================
@@ -501,7 +536,10 @@ function updateUserInterface() {
   // ==========================================
 
   function validateTelegramUsername(value) {
-    const username = value.trim().replace(/^@/, "");
+    const username = String(value || "")
+      .trim()
+      .replace(/^@/, "");
+
     const pattern = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
 
     return pattern.test(username);
@@ -519,8 +557,18 @@ function updateUserInterface() {
       return;
     }
 
-        if (!validateTelegramUsername(target)) {
-      showToast("To‘g‘ri Telegram username kiriting (5–32 belgi).");
+    if (!targetInput || !amountInput) {
+      showToast("Buyurtma formasi topilmadi.");
+      return;
+    }
+
+    const target = targetInput.value.trim().replace(/^@/, "");
+    const quantity = Number(amountInput.value);
+
+    if (!validateTelegramUsername(target)) {
+      showToast(
+        "To‘g‘ri Telegram username kiriting (5–32 belgi)."
+      );
       targetInput.focus();
       return;
     }
@@ -530,7 +578,9 @@ function updateUserInterface() {
       quantity < 50 ||
       quantity > 100000
     ) {
-      showToast("Stars miqdori 50 dan 100 000 gacha bo‘lishi kerak.");
+      showToast(
+        "Stars miqdori 50 dan 100 000 gacha bo‘lishi kerak."
+      );
       amountInput.focus();
       return;
     }
@@ -573,7 +623,7 @@ function updateUserInterface() {
       ]);
 
       if (activeTab === "history") {
-        renderHistoryPage();
+        await renderHistoryPage();
       }
     } catch (error) {
       console.error("Order creation error:", error);
@@ -653,17 +703,20 @@ function updateUserInterface() {
     },
     premium: {
       title: "Telegram Premium",
-      description: "Telegram Premium xizmati hozircha ishga tushirilmagan.",
+      description:
+        "Telegram Premium xizmati hozircha ishga tushirilmagan.",
       symbol: "◇"
     },
     gift: {
       title: "Telegram Gift",
-      description: "Telegram Gift xizmati hozircha ishga tushirilmagan.",
+      description:
+        "Telegram Gift xizmati hozircha ishga tushirilmagan.",
       symbol: "♧"
     },
     boost: {
       title: "Telegram Boost",
-      description: "Telegram Boost xizmati hozircha ishga tushirilmagan.",
+      description:
+        "Telegram Boost xizmati hozircha ishga tushirilmagan.",
       symbol: "ϟ"
     }
   };
@@ -827,7 +880,10 @@ function updateUserInterface() {
           const available = product.id === "stars";
 
           return `
-            <button class="tab-product-card" data-tab-service="${product.id}">
+            <button
+              class="tab-product-card"
+              data-tab-service="${product.id}"
+            >
               <span class="tab-product-icon">${product.icon}</span>
               <strong>${product.title}</strong>
               <small>${product.description}</small>
@@ -856,7 +912,9 @@ function updateUserInterface() {
       tabContent.innerHTML = `
         <div class="tab-heading">
           <h2>Buyurtmalar tarixi</h2>
-          <p>Tarixni ko‘rish uchun Mini App'ni Telegram ichidan oching.</p>
+          <p>
+            Tarixni ko‘rish uchun Mini App'ni Telegram ichidan oching.
+          </p>
         </div>
       `;
       return;
@@ -878,11 +936,16 @@ function updateUserInterface() {
           <span>!</span>
           <strong>Yuklashda xatolik</strong>
           <p>Buyurtmalarni hozircha yuklab bo‘lmadi.</p>
-          <button class="tab-retry-button" id="historyRetry">Qayta urinish</button>
+          <button class="tab-retry-button" id="historyRetry">
+            Qayta urinish
+          </button>
         </div>
       `;
 
-      $("historyRetry")?.addEventListener("click", renderHistoryPage);
+      $("historyRetry")?.addEventListener(
+        "click",
+        renderHistoryPage
+      );
       return;
     }
 
@@ -895,12 +958,19 @@ function updateUserInterface() {
         <div class="tab-empty">
           <span>◷</span>
           <strong>Hozircha buyurtmalar yo‘q</strong>
-          <p>Do‘kondan birinchi buyurtmangizni berishingiz mumkin.</p>
-          <button class="tab-retry-button" id="goToShop">Do‘konga o‘tish</button>
+          <p>
+            Do‘kondan birinchi buyurtmangizni berishingiz mumkin.
+          </p>
+          <button class="tab-retry-button" id="goToShop">
+            Do‘konga o‘tish
+          </button>
         </div>
       `;
 
-      $("goToShop")?.addEventListener("click", () => showTabPage("shop"));
+      $("goToShop")?.addEventListener(
+        "click",
+        () => showTabPage("shop")
+      );
       return;
     }
 
@@ -914,15 +984,21 @@ function updateUserInterface() {
         ${list.map((order) => `
           <article class="tab-order-card">
             <div class="tab-order-top">
-              <strong>Buyurtma #${escapeHTML(order.id)}</strong>
-              <span>${escapeHTML(translateOrderStatus(order.status))}</span>
+              <strong>
+                Buyurtma #${escapeHTML(order.id)}
+              </strong>
+              <span>
+                ${escapeHTML(translateOrderStatus(order.status))}
+              </span>
             </div>
             <p>${escapeHTML(getProductName(order.product))}</p>
             <div class="tab-order-details">
               <span>Miqdor: ${formatNumber(order.quantity)}</span>
               <span>Narxi: ${formatMoney(order.amount_uzs)}</span>
             </div>
-            <small>Qabul qiluvchi: @${escapeHTML(order.target || "—")}</small>
+            <small>
+              Qabul qiluvchi: @${escapeHTML(order.target || "—")}
+            </small>
           </article>
         `).join("")}
       </div>
@@ -983,7 +1059,10 @@ function updateUserInterface() {
       tabContent.innerHTML = `
         <div class="tab-heading">
           <h2>Profil</h2>
-          <p>Profil ma’lumotlarini ko‘rish uchun Mini App'ni Telegram ichidan oching.</p>
+          <p>
+            Profil ma’lumotlarini ko‘rish uchun Mini App'ni
+            Telegram ichidan oching.
+          </p>
         </div>
       `;
       return;
@@ -1006,17 +1085,32 @@ function updateUserInterface() {
       tabContent.innerHTML = `
         <div class="tab-empty">
           <strong>Profilni yuklab bo‘lmadi</strong>
-          <p>Internet aloqasini tekshirib, qayta urinib ko‘ring.</p>
-          <button class="tab-retry-button" id="profileRetry">Qayta urinish</button>
+          <p>
+            Internet aloqasini tekshirib, qayta urinib ko‘ring.
+          </p>
+          <button class="tab-retry-button" id="profileRetry">
+            Qayta urinish
+          </button>
         </div>
       `;
 
-      $("profileRetry")?.addEventListener("click", renderProfilePage);
+      $("profileRetry")?.addEventListener(
+        "click",
+        renderProfilePage
+      );
       return;
     }
 
     const firstName = user.first_name || "Foydalanuvchi";
-    const username = user.username ? "@" + user.username : "Kiritilmagan";
+    const username = user.username
+      ? "@" + user.username
+      : "Kiritilmagan";
+
+    const avatarContent = user.photo_url
+      ? `<img src="${escapeHTML(user.photo_url)}"
+          alt="Telegram profile"
+          referrerpolicy="no-referrer">`
+      : escapeHTML(firstName.charAt(0).toUpperCase());
 
     tabContent.innerHTML = `
       <div class="tab-heading">
@@ -1025,19 +1119,16 @@ function updateUserInterface() {
       </div>
 
       <div class="tab-profile-card">
-  <div class="tab-profile-avatar">
-    ${
-      user.photo_url
-        ? `<img src="${escapeHTML(user.photo_url)}"
-            alt="Telegram profile"
-            referrerpolicy="no-referrer"
-            onerror="this.remove()">`
-        : escapeHTML(firstName.charAt(0).toUpperCase())
-    }
-  </div>
-  <strong>${escapeHTML([firstName, user.last_name].filter(Boolean).join(" "))}</strong>
-  <span>${escapeHTML(username)}</span>
-</div>
+        <div class="tab-profile-avatar">
+          ${avatarContent}
+        </div>
+        <strong>
+          ${escapeHTML(
+            [firstName, user.last_name].filter(Boolean).join(" ")
+          )}
+        </strong>
+        <span>${escapeHTML(username)}</span>
+      </div>
 
       <div class="tab-info-card">
         <div class="tab-info-row">
@@ -1054,6 +1145,16 @@ function updateUserInterface() {
         </div>
       </div>
     `;
+
+    const profileImage = tabContent.querySelector(
+      ".tab-profile-avatar img"
+    );
+
+    profileImage?.addEventListener("error", () => {
+      const avatar = profileImage.parentElement;
+      avatar.textContent =
+        firstName.charAt(0).toUpperCase() || "N";
+    });
   }
 
   // ==========================================
@@ -1061,14 +1162,23 @@ function updateUserInterface() {
   // ==========================================
 
   async function showTabPage(tab) {
-    const allowedTabs = ["home", "shop", "history", "rating", "profile"];
+    const allowedTabs = [
+      "home",
+      "shop",
+      "history",
+      "rating",
+      "profile"
+    ];
 
     if (!allowedTabs.includes(tab)) return;
 
     activeTab = tab;
 
     document.querySelectorAll("[data-tab]").forEach((button) => {
-      button.classList.toggle("active", button.dataset.tab === tab);
+      button.classList.toggle(
+        "active",
+        button.dataset.tab === tab
+      );
     });
 
     if (tab === "home") {
@@ -1093,7 +1203,10 @@ function updateUserInterface() {
       await renderProfilePage();
     }
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
   }
 
   document.querySelectorAll("[data-tab]").forEach((button) => {
@@ -1122,7 +1235,9 @@ function updateUserInterface() {
         console.log("NEXAR application is ready.");
       }
     } else {
-      console.log("Mini App Telegram ichidan ochilmagan.");
+      console.log(
+        "Mini App Telegram ichidan ochilmagan."
+      );
     }
   }
 
