@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .config import get_settings
 from .database import get_db, init_db
 from .models import User, Order
+from .rate_limit import RateLimiter
 from .schemas import TelegramAuthRequest, OrderCreate
 from .security import validate_telegram_init_data, TelegramAuthError
 from .bot import bot, dp
@@ -32,8 +33,23 @@ async def lifespan(app: FastAPI):
         await bot_task
 
 
-app = FastAPI(title="NEXAR Stars Market API", version="0.2.0", lifespan=lifespan)
+# API hujjati sahifalari (/docs, /redoc, /openapi.json) tashqariga yopiq.
+app = FastAPI(
+    title="NEXAR Stars Market API",
+    version="0.2.0",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 settings = get_settings()
+
+# So'rov cheklovlari: (nechta, necha soniyada). Bitta Telegram foydalanuvchisi uchun.
+api_limit = RateLimiter(120, 60)
+order_limits = (RateLimiter(5, 60), RateLimiter(30, 3600))
+profile_user_limit = RateLimiter(20, 60)
+# Hamma foydalanuvchilar uchun umumiy: t.me serverimizni bloklab qo'ymasin.
+profile_total_limit = RateLimiter(120, 60)
 
 app.add_middleware(
     CORSMiddleware,
@@ -64,6 +80,7 @@ async def current_user(
         telegram_user = validate_telegram_init_data(token)
     except TelegramAuthError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
+    api_limit.check(int(telegram_user["id"]))
 
     result = await db.execute(select(User).where(User.telegram_id == int(telegram_user["id"])))
     user = result.scalar_one_or_none()
@@ -100,6 +117,7 @@ async def telegram_login(payload: TelegramAuthRequest, db: AsyncSession = Depend
         data = validate_telegram_init_data(payload.init_data)
     except TelegramAuthError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
+    api_limit.check(int(data["id"]))
 
     result = await db.execute(select(User).where(User.telegram_id == int(data["id"])))
     user = result.scalar_one_or_none()
@@ -149,6 +167,8 @@ async def telegram_profile(username: str, user: User = Depends(current_user)):
     handle = username.strip().removeprefix("@")
     if not USERNAME_RE.fullmatch(handle):
         raise HTTPException(status_code=400, detail="Username noto‘g‘ri.")
+    profile_user_limit.check(user.telegram_id)
+    profile_total_limit.check("t.me")
     profile = await fetch_profile(handle)
     if profile is None:
         raise HTTPException(status_code=404, detail="Telegram profili topilmadi.")
@@ -175,6 +195,8 @@ async def create_order(
     user: User = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    for limiter in order_limits:
+        limiter.check(user.telegram_id)
     if payload.product != "stars":
         raise HTTPException(status_code=400, detail="Bu xizmat hali ishga tushirilmagan.")
     if payload.quantity < 50:

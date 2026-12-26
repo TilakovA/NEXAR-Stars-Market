@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field, field_validator
 
+from .telegram_profile import USERNAME_RE
+
 
 class TelegramAuthRequest(BaseModel):
     init_data: str = Field(min_length=1, max_length=10000)
@@ -14,6 +16,6 @@ class OrderCreate(BaseModel):
     @classmethod
     def clean_target(cls, value: str) -> str:
         value = value.strip().lstrip("@").strip()
-        if len(value) < 2 or not value.isprintable():
-            raise ValueError("Telegram username yoki manzilni kiriting.")
+        if not USERNAME_RE.fullmatch(value):
+            raise ValueError("To‘g‘ri Telegram username kiriting (5–32 belgi).")
         return value

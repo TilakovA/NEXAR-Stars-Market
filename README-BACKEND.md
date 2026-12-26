@@ -32,7 +32,6 @@ docker compose logs -f api bot
 
 API tekshirish:
 - `GET http://SERVER_IP:8000/health`
-- `GET http://SERVER_IP:8000/docs`
 - Botga `/start`, `/help`, `/balance`, `/admin` yuboring.
 
 ## API endpointlari

@@ -1,5 +1,8 @@
+import logging
+
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -15,6 +18,7 @@ class Base(DeclarativeBase):
 
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 # Neon PostgreSQL manzilini asyncpg uchun tayyorlash
 database_url = settings.database_url
@@ -64,6 +68,25 @@ async def init_db() -> None:
 
         await connection.run_sync(
             Base.metadata.create_all
+        )
+
+    # Bitta to'lov ikki marta yozilmasin (external_id bo'sh bo'lishi mumkin).
+    # create_all mavjud jadvalni o'zgartirmaydi, shuning uchun alohida.
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("SELECT pg_advisory_xact_lock(727274)")
+            )
+            await connection.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ux_transactions_external_id "
+                    "ON transactions (external_id)"
+                )
+            )
+    except IntegrityError:
+        logger.warning(
+            "transactions jadvalida takrorlangan external_id bor, "
+            "unikal indeks yaratilmadi."
         )
 
 

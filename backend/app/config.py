@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     stars_price_uzs: int = 220
     api_host: str = "0.0.0.0"
     api_port: int = 8000
-    telegram_auth_max_age: int = 86400
+    telegram_auth_max_age: int = 3600
 
     @property
     def admins(self) -> set[int]:
