@@ -479,16 +479,15 @@ function updateUserInterface() {
       const user = await apiRequest("/api/me", {
         headers: authHeaders()
       });
+currentUser = {
+  ...user,
+  last_name: currentUser?.last_name || "",
+  photo_url: currentUser?.photo_url || ""
+};
 
-      currentUser = user;
-      updateUserInterface();
+updateUserInterface();
 
-      return user;
-    } catch (error) {
-      console.error("Profile error:", error);
-      return null;
-    }
-  }
+return currentUser;
 
   // ==========================================
   // USERNAME VALIDATION
@@ -1027,12 +1026,19 @@ function updateUserInterface() {
       </div>
 
       <div class="tab-profile-card">
-        <div class="tab-profile-avatar">
-          ${escapeHTML(firstName.charAt(0).toUpperCase())}
-        </div>
-        <strong>${escapeHTML(firstName)}</strong>
-        <span>${escapeHTML(username)}</span>
-      </div>
+  <div class="tab-profile-avatar">
+    ${
+      user.photo_url
+        ? `<img src="${escapeHTML(user.photo_url)}"
+            alt="Telegram profile"
+            referrerpolicy="no-referrer"
+            onerror="this.remove()">`
+        : escapeHTML(firstName.charAt(0).toUpperCase())
+    }
+  </div>
+  <strong>${escapeHTML([firstName, user.last_name].filter(Boolean).join(" "))}</strong>
+  <span>${escapeHTML(username)}</span>
+</div>
 
       <div class="tab-info-card">
         <div class="tab-info-row">
