@@ -76,6 +76,79 @@
   }
 
   // ==========================================
+  // TELEGRAM USER DATA
+  // ==========================================
+
+  function getTelegramUser() {
+    return tg?.initDataUnsafe?.user || {};
+  }
+
+  function getTelegramProfileData(apiUser = {}) {
+    const telegramUser = getTelegramUser();
+
+    const sameUser =
+      telegramUser.id &&
+      String(telegramUser.id) === String(apiUser.telegram_id);
+
+    return {
+      ...apiUser,
+      first_name: sameUser
+        ? telegramUser.first_name || apiUser.first_name || ""
+        : apiUser.first_name || "",
+      last_name: sameUser
+        ? telegramUser.last_name || apiUser.last_name || ""
+        : apiUser.last_name || "",
+      username: sameUser
+        ? telegramUser.username || apiUser.username || ""
+        : apiUser.username || "",
+      photo_url: sameUser
+        ? telegramUser.photo_url || apiUser.photo_url || ""
+        : apiUser.photo_url || ""
+    };
+  }
+
+  function getUserFullName(user = currentUser) {
+    if (!user) return "Foydalanuvchi";
+
+    return [
+      user.first_name || "",
+      user.last_name || ""
+    ].filter(Boolean).join(" ") || "Foydalanuvchi";
+  }
+
+  function createProfileImage(user, className = "") {
+    const wrapper = document.createElement("div");
+    wrapper.className = className;
+
+    const firstName = user?.first_name || "N";
+    const initial = firstName.trim().charAt(0).toUpperCase() || "N";
+
+    wrapper.textContent = initial;
+
+    if (user?.photo_url && /^https:\/\//i.test(user.photo_url)) {
+      const image = document.createElement("img");
+
+      image.src = user.photo_url;
+      image.alt = "Telegram profile";
+      image.referrerPolicy = "no-referrer";
+
+      image.style.width = "100%";
+      image.style.height = "100%";
+      image.style.objectFit = "cover";
+      image.style.borderRadius = "inherit";
+
+      image.onerror = () => {
+        image.remove();
+        wrapper.textContent = initial;
+      };
+
+      wrapper.replaceChildren(image);
+    }
+
+    return wrapper;
+  }
+
+  // ==========================================
   // API REQUEST
   // ==========================================
 
@@ -168,6 +241,7 @@
   let targetInput = null;
   let targetLabel = null;
   let pricePreview = null;
+  let orderProfile = null;
 
   function closeModal(force = false) {
     if (isSubmittingOrder && !force) return;
@@ -227,6 +301,10 @@
       pricePreview.textContent = "";
     }
 
+    if (orderProfile) {
+      orderProfile.hidden = true;
+    }
+
     const button = $("modalAction");
 
     if (button) {
@@ -248,6 +326,45 @@
       closeModal();
     }
   });
+
+  // ==========================================
+  // ORDER PROFILE DISPLAY
+  // ==========================================
+
+  function renderOrderProfile() {
+    if (!orderProfile) return;
+
+    orderProfile.replaceChildren();
+
+    if (!currentUser) {
+      orderProfile.hidden = true;
+      return;
+    }
+
+    const avatar = createProfileImage(
+      currentUser,
+      "nexar-order-profile-avatar"
+    );
+
+    const details = document.createElement("div");
+    details.className = "nexar-order-profile-details";
+
+    const name = document.createElement("strong");
+    name.textContent = getUserFullName();
+
+    const username = document.createElement("span");
+    username.textContent = currentUser.username
+      ? "@" + currentUser.username
+      : "Telegram foydalanuvchisi";
+
+    const label = document.createElement("small");
+    label.textContent = "Sizning Telegram profilingiz";
+
+    details.append(label, name, username);
+    orderProfile.append(avatar, details);
+
+    orderProfile.hidden = false;
+  }
 
   // ==========================================
   // STARS FORM
@@ -285,6 +402,68 @@
       parent.insertBefore(targetLabel, targetInput);
     }
 
+    if (!orderProfile) {
+      orderProfile = document.createElement("div");
+      orderProfile.id = "nexarOrderProfile";
+      orderProfile.hidden = true;
+
+      orderProfile.style.display = "flex";
+      orderProfile.style.alignItems = "center";
+      orderProfile.style.gap = "12px";
+      orderProfile.style.padding = "12px";
+      orderProfile.style.margin = "0 0 14px";
+      orderProfile.style.borderRadius = "14px";
+      orderProfile.style.background = "var(--panel, #f3f6fb)";
+      orderProfile.style.border = "1px solid rgba(128, 145, 170, 0.18)";
+
+      parent.insertBefore(orderProfile, amountInput);
+
+      const style = document.createElement("style");
+      style.id = "nexarOrderProfileStyles";
+
+      style.textContent = `
+        .nexar-order-profile-avatar {
+          width: 48px;
+          height: 48px;
+          min-width: 48px;
+          border-radius: 50%;
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: #dce8fb;
+          color: #315b9a;
+          font-weight: 800;
+          font-size: 18px;
+        }
+
+        .nexar-order-profile-details {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          min-width: 0;
+        }
+
+        .nexar-order-profile-details strong {
+          font-size: 14px;
+          color: var(--ink, #17243a);
+          overflow-wrap: anywhere;
+        }
+
+        .nexar-order-profile-details span {
+          font-size: 12px;
+          color: var(--muted, #718096);
+        }
+
+        .nexar-order-profile-details small {
+          font-size: 10px;
+          color: var(--muted, #718096);
+        }
+      `;
+
+      document.head.appendChild(style);
+    }
+
     if (amountLabel) {
       amountLabel.textContent = "Stars miqdori";
       parent.insertBefore(amountLabel, amountInput);
@@ -307,6 +486,8 @@
     amountInput.step = "1";
     amountInput.placeholder = "Masalan: 100";
     amountInput.inputMode = "numeric";
+
+    renderOrderProfile();
 
     return true;
   }
@@ -381,41 +562,44 @@
   // USER INTERFACE
   // ==========================================
 
-  
-function updateUserInterface() {
-  if (!currentUser) return;
+  function updateUserInterface() {
+    if (!currentUser) return;
 
-  const firstName = currentUser.first_name || "Do‘stim";
-  const fullName = [firstName, currentUser.last_name]
-    .filter(Boolean)
-    .join(" ");
+    const firstName = currentUser.first_name || "Do‘stim";
+    const fullName = getUserFullName();
 
-  setText("userName", fullName);
+    setText("userName", fullName);
 
-  const avatar = $("userAvatar");
-  const photoUrl = currentUser.photo_url;
+    const avatar = $("userAvatar");
 
-  if (avatar) {
-    avatar.textContent = firstName.trim().charAt(0).toUpperCase() || "N";
+    if (avatar) {
+      const profileAvatar = createProfileImage(currentUser);
+      avatar.replaceChildren(...profileAvatar.childNodes);
 
-    if (photoUrl) {
-      const image = document.createElement("img");
-      image.src = photoUrl;
-      image.alt = "Telegram profile";
-      image.referrerPolicy = "no-referrer";
-      image.onerror = () => {
-        image.remove();
-      };
+      if (currentUser.photo_url) {
+        const image = document.createElement("img");
 
-      avatar.replaceChildren(image);
-    } else {
-      avatar.replaceChildren();
-      avatar.textContent = firstName.trim().charAt(0).toUpperCase() || "N";
+        image.src = currentUser.photo_url;
+        image.alt = "Telegram profile";
+        image.referrerPolicy = "no-referrer";
+
+        image.onerror = () => {
+          image.remove();
+          avatar.textContent =
+            firstName.trim().charAt(0).toUpperCase() || "N";
+        };
+
+        avatar.replaceChildren(image);
+      } else {
+        avatar.textContent =
+          firstName.trim().charAt(0).toUpperCase() || "N";
+      }
     }
-  }
 
-  setText("balanceAmount", formatMoney(currentUser.balance_uzs));
-}
+    setText("balanceAmount", formatMoney(currentUser.balance_uzs));
+
+    renderOrderProfile();
+  }
 
   // ==========================================
   // TELEGRAM AUTHENTICATION
@@ -438,7 +622,7 @@ function updateUserInterface() {
         throw new Error("Telegram avtorizatsiyasi tasdiqlanmadi.");
       }
 
-      currentUser = result.user;
+      currentUser = getTelegramProfileData(result.user);
       isAuthenticated = true;
 
       updateUserInterface();
@@ -468,7 +652,6 @@ function updateUserInterface() {
     };
   }
 
-  
   // ==========================================
   // PROFILE
   // ==========================================
@@ -481,11 +664,11 @@ function updateUserInterface() {
         headers: authHeaders()
       });
 
-      currentUser = {
+      currentUser = getTelegramProfileData({
         ...user,
-        last_name: currentUser?.last_name || "",
-        photo_url: currentUser?.photo_url || ""
-      };
+        photo_url: currentUser?.photo_url || user.photo_url || "",
+        last_name: currentUser?.last_name || user.last_name || ""
+      });
 
       updateUserInterface();
 
@@ -519,9 +702,19 @@ function updateUserInterface() {
       return;
     }
 
-        if (!validateTelegramUsername(target)) {
+    // MUHIM: target va quantity avval olinadi.
+    const target = targetInput?.value?.trim().replace(/^@/, "") || "";
+    const quantity = Number(amountInput?.value);
+
+    if (!target) {
+      showToast("Qabul qiluvchi Telegram username'ini kiriting.");
+      targetInput?.focus();
+      return;
+    }
+
+    if (!validateTelegramUsername(target)) {
       showToast("To‘g‘ri Telegram username kiriting (5–32 belgi).");
-      targetInput.focus();
+      targetInput?.focus();
       return;
     }
 
@@ -531,7 +724,7 @@ function updateUserInterface() {
       quantity > 100000
     ) {
       showToast("Stars miqdori 50 dan 100 000 gacha bo‘lishi kerak.");
-      amountInput.focus();
+      amountInput?.focus();
       return;
     }
 
@@ -622,6 +815,9 @@ function updateUserInterface() {
       amountLabel.hidden = false;
       amountLabel.textContent = "Stars miqdori";
     }
+
+    renderOrderProfile();
+    orderProfile.hidden = false;
 
     updateStarsPrice();
     targetInput.focus();
@@ -1025,19 +1221,19 @@ function updateUserInterface() {
       </div>
 
       <div class="tab-profile-card">
-  <div class="tab-profile-avatar">
-    ${
-      user.photo_url
-        ? `<img src="${escapeHTML(user.photo_url)}"
-            alt="Telegram profile"
-            referrerpolicy="no-referrer"
-            onerror="this.remove()">`
-        : escapeHTML(firstName.charAt(0).toUpperCase())
-    }
-  </div>
-  <strong>${escapeHTML([firstName, user.last_name].filter(Boolean).join(" "))}</strong>
-  <span>${escapeHTML(username)}</span>
-</div>
+        <div class="tab-profile-avatar">
+          ${
+            user.photo_url
+              ? `<img src="${escapeHTML(user.photo_url)}"
+                  alt="Telegram profile"
+                  referrerpolicy="no-referrer"
+                  onerror="this.remove()">`
+              : escapeHTML(firstName.charAt(0).toUpperCase())
+          }
+        </div>
+        <strong>${escapeHTML(getUserFullName(user))}</strong>
+        <span>${escapeHTML(username)}</span>
+      </div>
 
       <div class="tab-info-card">
         <div class="tab-info-row">
