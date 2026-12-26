@@ -43,7 +43,8 @@ def validate_telegram_init_data(init_data: str) -> dict:
         hashlib.sha256,
     ).hexdigest()
 
-    if not hmac.compare_digest(calculated, received_hash):
+    # bytes bilan solishtiramiz: ASCII bo'lmagan hash str holida TypeError beradi.
+    if not hmac.compare_digest(calculated.encode(), received_hash.encode()):
         raise TelegramAuthError("Telegram imzosi tasdiqlanmadi.")
 
     try:

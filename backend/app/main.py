@@ -1,7 +1,11 @@
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from .config import get_settings
 from .database import get_db, init_db
@@ -28,6 +32,15 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except UnicodeEncodeError:
+        # Buzuq unicode'ni javobda qaytarib bo'lmaydi; 500 o'rniga 422.
+        return JSONResponse(status_code=422, content={"detail": "So‘rovda noto‘g‘ri belgilar bor."})
+
+
 async def current_user(
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
@@ -49,7 +62,13 @@ async def current_user(
             first_name=telegram_user.get("first_name") or "Telegram user",
         )
         db.add(user)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Parallel so'rov foydalanuvchini allaqachon yaratgan.
+            await db.rollback()
+            result = await db.execute(select(User).where(User.telegram_id == int(telegram_user["id"])))
+            return result.scalar_one()
         await db.refresh(user)
     else:
         user.username = telegram_user.get("username")
@@ -83,8 +102,15 @@ async def telegram_login(payload: TelegramAuthRequest, db: AsyncSession = Depend
         user.username = data.get("username")
         user.first_name = data.get("first_name") or user.first_name
 
-    await db.commit()
-    await db.refresh(user)
+    try:
+        await db.commit()
+    except IntegrityError:
+        # Parallel so'rov foydalanuvchini allaqachon yaratgan.
+        await db.rollback()
+        result = await db.execute(select(User).where(User.telegram_id == int(data["id"])))
+        user = result.scalar_one()
+    else:
+        await db.refresh(user)
     return {
         "authenticated": True,
         "user": {

@@ -9,7 +9,8 @@ services:
     volumes:
       - nexar_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nexar -d nexar_market"]
+      # -h 127.0.0.1: birinchi ishga tushishdagi vaqtinchalik (faqat socket) server "tayyor" hisoblanmasin.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nexar -d nexar_market"]
       interval: 5s
       timeout: 5s
       retries: 10

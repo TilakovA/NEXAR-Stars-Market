@@ -13,7 +13,7 @@ class OrderCreate(BaseModel):
     @field_validator("target")
     @classmethod
     def clean_target(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
+        value = value.strip().lstrip("@").strip()
+        if len(value) < 2 or not value.isprintable():
             raise ValueError("Telegram username yoki manzilni kiriting.")
         return value

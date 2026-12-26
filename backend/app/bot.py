@@ -16,6 +16,10 @@ dp = Dispatcher()
 
 @dp.message(Command("start"))
 async def start(message: Message):
+    # web_app tugmasini Telegram faqat shaxsiy chatda qabul qiladi.
+    if message.chat.type != "private":
+        await message.answer("Do‘konni ochish uchun botga shaxsiy chatda /start yozing.")
+        return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="⭐ Do‘konni ochish", web_app=WebAppInfo(url=settings.webapp_url))
     ]])
