@@ -468,6 +468,7 @@ function updateUserInterface() {
     };
   }
 
+  
   // ==========================================
   // PROFILE
   // ==========================================
@@ -479,15 +480,21 @@ function updateUserInterface() {
       const user = await apiRequest("/api/me", {
         headers: authHeaders()
       });
-currentUser = {
-  ...user,
-  last_name: currentUser?.last_name || "",
-  photo_url: currentUser?.photo_url || ""
-};
 
-updateUserInterface();
+      currentUser = {
+        ...user,
+        last_name: currentUser?.last_name || "",
+        photo_url: currentUser?.photo_url || ""
+      };
 
-return currentUser;
+      updateUserInterface();
+
+      return currentUser;
+    } catch (error) {
+      console.error("Profile error:", error);
+      return null;
+    }
+  }
 
   // ==========================================
   // USERNAME VALIDATION
@@ -512,15 +519,7 @@ return currentUser;
       return;
     }
 
-    if (!targetInput || !amountInput) {
-      showToast("Buyurtma formasi topilmadi.");
-      return;
-    }
-
-    const target = targetInput.value.trim().replace(/^@/, "");
-    const quantity = Number(amountInput.value);
-
-    if (!validateTelegramUsername(target)) {
+        if (!validateTelegramUsername(target)) {
       showToast("To‘g‘ri Telegram username kiriting (5–32 belgi).");
       targetInput.focus();
       return;
