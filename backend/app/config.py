@@ -7,8 +7,10 @@ class Settings(BaseSettings):
 
     bot_token: str
     admin_ids: str = ""
-    database_url: str = "postgresql+asyncpg://nexar:nexar_password@db:5432/nexar_market"
+    database_url: str
     webapp_url: str = "https://example.com"
+    # Vergul bilan ajratilgan origin'lar (faqat sxema va domen, yo'lsiz).
+    cors_origins: str = "https://tilakova.github.io"
     stars_price_uzs: int = 220
     api_host: str = "0.0.0.0"
     api_port: int = 8000
@@ -22,6 +24,11 @@ class Settings(BaseSettings):
             if item.isdigit():
                 result.add(int(item))
         return result
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        origins = (item.strip().rstrip("/") for item in self.cors_origins.split(","))
+        return [origin for origin in origins if origin and origin != "*"]
 
 
 @lru_cache

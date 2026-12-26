@@ -20,8 +20,8 @@ async def start(message: Message):
         InlineKeyboardButton(text="⭐ Do‘konni ochish", web_app=WebAppInfo(url=settings.webapp_url))
     ]])
     await message.answer(
-        f"Salom, {message.from_user.first_name}!\\n\\n"
-        "NEXAR Stars Market'ga xush kelibsiz. Do‘konni ochish uchun quyidagi tugmani bosing.\\n\\n"
+        f"Salom, {message.from_user.first_name}!\n\n"
+        "NEXAR Stars Market'ga xush kelibsiz. Do‘konni ochish uchun quyidagi tugmani bosing.\n\n"
         "Buyruqlar: /balance, /help",
         reply_markup=keyboard,
     )
@@ -30,10 +30,10 @@ async def start(message: Message):
 @dp.message(Command("help"))
 async def help_command(message: Message):
     await message.answer(
-        "NEXAR Stars Market yordam bo‘limi\\n"
-        "/start — do‘konni ochish\\n"
-        "/balance — balansni ko‘rish\\n"
-        "/help — yordam\\n"
+        "NEXAR Stars Market yordam bo‘limi\n\n"
+        "/start — do‘konni ochish\n"
+        "/balance — balansni ko‘rish\n"
+        "/help — yordam\n"
         "/admin — administrator statistikasi"
     )
 
@@ -59,9 +59,9 @@ async def admin(message: Message):
             select(func.count(Order.id)).where(Order.status.in_(["pending", "pending_payment"]))
         )).scalar_one()
     await message.answer(
-        "🛠 NEXAR ADMIN\\n"
-        f"Foydalanuvchilar: {users_count}\\n"
-        f"Buyurtmalar: {orders_count}\\n"
+        "🛠 NEXAR ADMIN\n\n"
+        f"Foydalanuvchilar: {users_count}\n"
+        f"Buyurtmalar: {orders_count}\n"
         f"Kutilayotgan: {pending_count}"
     )
 

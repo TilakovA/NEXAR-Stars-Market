@@ -20,8 +20,10 @@ Bu hali real to‘lov yoki Stars yetkazib berish tizimi emas. Stars buyurtmasi `
 2. `BOT_TOKEN` qiymatiga BotFather tokenini kiriting.
 3. `ADMIN_IDS` qiymatiga o‘z Telegram ID raqamingizni kiriting.
 4. `WEBAPP_URL` qiymatiga Mini App HTTPS manzilini yozing.
-5. Serverda Docker va Docker Compose o‘rnatilgan bo‘lsin.
-6. Loyihaning root papkasida:
+5. `CORS_ORIGINS` qiymatiga frontend origin'ini yozing: faqat sxema va domen (masalan, `https://tilakova.github.io`), bir nechta bo‘lsa vergul bilan.
+6. Root papkadagi `.env.example` faylidan `.env` nusxasini yarating va `POSTGRES_PASSWORD` yozing (`openssl rand -hex 24`). Parolsiz Docker Compose ishga tushmaydi. Baza avval boshqa parol bilan yaratilgan bo‘lsa, yangi qiymat uni o‘zi o‘zgartirmaydi.
+7. Serverda Docker va Docker Compose o‘rnatilgan bo‘lsin.
+8. Loyihaning root papkasida:
 
 ```bash
 docker compose up -d --build
