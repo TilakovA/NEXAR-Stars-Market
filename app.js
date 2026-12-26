@@ -381,22 +381,41 @@
   // USER INTERFACE
   // ==========================================
 
-  function updateUserInterface() {
-    if (!currentUser) return;
+  
+function updateUserInterface() {
+  if (!currentUser) return;
 
-    const firstName = currentUser.first_name || "Do‘stim";
+  const firstName = currentUser.first_name || "Do‘stim";
+  const fullName = [firstName, currentUser.last_name]
+    .filter(Boolean)
+    .join(" ");
 
-    setText("userName", firstName);
+  setText("userName", fullName);
 
-    const avatar = $("userAvatar");
+  const avatar = $("userAvatar");
+  const photoUrl = currentUser.photo_url;
 
-    if (avatar) {
-      avatar.textContent =
-        firstName.trim().charAt(0).toUpperCase() || "N";
+  if (avatar) {
+    avatar.textContent = firstName.trim().charAt(0).toUpperCase() || "N";
+
+    if (photoUrl) {
+      const image = document.createElement("img");
+      image.src = photoUrl;
+      image.alt = "Telegram profile";
+      image.referrerPolicy = "no-referrer";
+      image.onerror = () => {
+        image.remove();
+      };
+
+      avatar.replaceChildren(image);
+    } else {
+      avatar.replaceChildren();
+      avatar.textContent = firstName.trim().charAt(0).toUpperCase() || "N";
     }
-
-    setText("balanceAmount", formatMoney(currentUser.balance_uzs));
   }
+
+  setText("balanceAmount", formatMoney(currentUser.balance_uzs));
+}
 
   // ==========================================
   // TELEGRAM AUTHENTICATION
