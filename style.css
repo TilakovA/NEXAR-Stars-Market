@@ -252,3 +252,17 @@ body.dark .tab-info-row {
   .tab-heading { font-size: 19px; }
   .tab-product-card { padding: 14px; }
 }
+
+
+#userAvatar img,
+.tab-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.tab-profile-avatar {
+  overflow: hidden;
+}
