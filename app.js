@@ -1,3 +1,4 @@
+
 (() => {
   "use strict";
 
@@ -16,6 +17,7 @@
   let orders = [];
   let isAuthenticated = false;
   let isSubmittingOrder = false;
+  let activeTab = "home";
 
   // ==========================================
   // HELPERS
@@ -27,13 +29,21 @@
   }
 
   function formatNumber(value) {
-    return new Intl.NumberFormat("uz-UZ").format(
-      Number(value) || 0
-    );
+    return new Intl.NumberFormat("uz-UZ").format(Number(value) || 0);
   }
 
   function formatMoney(value) {
     return formatNumber(value) + " so‘m";
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[char]);
   }
 
   function showToast(message) {
@@ -61,11 +71,8 @@
         .join(", ");
     }
 
-    return (
-      error?.detail ||
-      error?.message ||
-      "Kutilmagan xatolik yuz berdi."
-    );
+    return error?.detail || error?.message ||
+      "Kutilmagan xatolik yuz berdi.";
   }
 
   // ==========================================
@@ -80,9 +87,7 @@
         ...options,
         headers: {
           ...(options.headers || {}),
-          ...(options.body
-            ? { "Content-Type": "application/json" }
-            : {})
+          ...(options.body ? { "Content-Type": "application/json" } : {})
         }
       });
     } catch (_) {
@@ -126,9 +131,7 @@
   // ==========================================
 
   try {
-    const savedTheme = localStorage.getItem("nexar-theme");
-
-    if (savedTheme === "dark") {
+    if (localStorage.getItem("nexar-theme") === "dark") {
       document.body.classList.add("dark");
     }
   } catch (_) {}
@@ -139,10 +142,7 @@
     const isDark = document.body.classList.contains("dark");
 
     try {
-      localStorage.setItem(
-        "nexar-theme",
-        isDark ? "dark" : "light"
-      );
+      localStorage.setItem("nexar-theme", isDark ? "dark" : "light");
     } catch (_) {}
 
     try {
@@ -154,7 +154,7 @@
   });
 
   // ==========================================
-  // MODAL ELEMENTS
+  // MODAL
   // ==========================================
 
   const modal = $("modalBackdrop");
@@ -170,18 +170,12 @@
   let pricePreview = null;
 
   function closeModal(force = false) {
-    // Buyurtma yuborilayotgan paytda modal yopilmasin.
     if (isSubmittingOrder && !force) return;
 
-    if (modal) {
-      modal.hidden = true;
-    }
+    if (modal) modal.hidden = true;
 
     const button = $("modalAction");
-
-    if (button) {
-      button.disabled = false;
-    }
+    if (button) button.disabled = false;
   }
 
   function resetModalDescription() {
@@ -226,9 +220,7 @@
       targetInput.value = "";
     }
 
-    if (targetLabel) {
-      targetLabel.hidden = true;
-    }
+    if (targetLabel) targetLabel.hidden = true;
 
     if (pricePreview) {
       pricePreview.hidden = true;
@@ -242,39 +234,27 @@
       button.onclick = onAction;
     }
 
-    if (modal) {
-      modal.hidden = false;
-    }
+    if (modal) modal.hidden = false;
   }
 
-  $("modalClose")?.addEventListener("click", () => {
-    closeModal();
-  });
+  $("modalClose")?.addEventListener("click", () => closeModal());
 
   modal?.addEventListener("click", (event) => {
-    if (event.target === modal) {
-      closeModal();
-    }
+    if (event.target === modal) closeModal();
   });
 
   document.addEventListener("keydown", (event) => {
-    if (
-      event.key === "Escape" &&
-      modal &&
-      !modal.hidden
-    ) {
+    if (event.key === "Escape" && modal && !modal.hidden) {
       closeModal();
     }
   });
 
   // ==========================================
-  // STARS FORM ELEMENTS
+  // STARS FORM
   // ==========================================
 
   function createStarsInputs() {
-    if (!amountInput || !amountInput.parentNode) {
-      return false;
-    }
+    if (!amountInput || !amountInput.parentNode) return false;
 
     const parent = amountInput.parentNode;
 
@@ -283,7 +263,6 @@
 
       if (!targetInput) {
         targetInput = document.createElement("input");
-
         targetInput.id = "targetInput";
         targetInput.type = "text";
         targetInput.placeholder = "Telegram username";
@@ -299,17 +278,12 @@
 
     if (!targetLabel) {
       targetLabel = document.createElement("label");
-
       targetLabel.htmlFor = "targetInput";
       targetLabel.className = "input-label";
       targetLabel.textContent = "Qabul qiluvchi username";
 
       parent.insertBefore(targetLabel, targetInput);
     }
-
-    // Maydonlar tartibini to‘g‘rilash:
-    // Username label → Username input
-    // Stars label → Stars input
 
     if (amountLabel) {
       amountLabel.textContent = "Stars miqdori";
@@ -318,17 +292,13 @@
 
     if (!pricePreview) {
       pricePreview = document.createElement("p");
-
       pricePreview.id = "starsPricePreview";
       pricePreview.hidden = true;
       pricePreview.style.textAlign = "left";
       pricePreview.style.fontWeight = "700";
       pricePreview.style.marginTop = "10px";
 
-      amountInput.insertAdjacentElement(
-        "afterend",
-        pricePreview
-      );
+      amountInput.insertAdjacentElement("afterend", pricePreview);
     }
 
     amountInput.type = "number";
@@ -341,14 +311,8 @@
     return true;
   }
 
-  // ==========================================
-  // STARS PRICE PREVIEW
-  // ==========================================
-
   function updateStarsPrice() {
-    if (!amountInput || !pricePreview || !catalog) {
-      return;
-    }
+    if (!amountInput || !pricePreview || !catalog) return;
 
     const quantity = Number(amountInput.value);
     const rate = Number(catalog.stars_price_uzs);
@@ -372,7 +336,7 @@
   amountInput?.addEventListener("input", updateStarsPrice);
 
   // ==========================================
-  // LOAD CATALOG
+  // CATALOG
   // ==========================================
 
   async function loadCatalog() {
@@ -382,12 +346,8 @@
       const rate = Number(catalog.stars_price_uzs);
 
       if (Number.isFinite(rate) && rate > 0) {
-        // HTML ichida so‘m / Stars yozuvi mavjud.
-        // Bu yerda faqat narx raqamini ko‘rsatamiz.
         setText("starsRate", formatNumber(rate));
       }
-
-      console.log("Catalog loaded:", catalog);
 
       return catalog;
     } catch (error) {
@@ -398,7 +358,7 @@
   }
 
   // ==========================================
-  // LOAD STATISTICS
+  // STATISTICS
   // ==========================================
 
   async function loadStats() {
@@ -409,8 +369,11 @@
         "completedCount",
         formatNumber(stats.completed_orders || 0)
       );
+
+      return stats;
     } catch (error) {
       console.error("Statistics error:", error);
+      return null;
     }
   }
 
@@ -432,10 +395,7 @@
         firstName.trim().charAt(0).toUpperCase() || "N";
     }
 
-    setText(
-      "balanceAmount",
-      formatMoney(currentUser.balance_uzs)
-    );
+    setText("balanceAmount", formatMoney(currentUser.balance_uzs));
   }
 
   // ==========================================
@@ -450,35 +410,24 @@
     }
 
     try {
-      const result = await apiRequest(
-        "/api/auth/telegram",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            init_data: tg.initData
-          })
-        }
-      );
+      const result = await apiRequest("/api/auth/telegram", {
+        method: "POST",
+        body: JSON.stringify({ init_data: tg.initData })
+      });
 
       if (!result.authenticated || !result.user) {
-        throw new Error(
-          "Telegram avtorizatsiyasi tasdiqlanmadi."
-        );
+        throw new Error("Telegram avtorizatsiyasi tasdiqlanmadi.");
       }
 
       currentUser = result.user;
       isAuthenticated = true;
 
       updateUserInterface();
-
       await loadProfile();
-
-      console.log("Telegram authentication successful.");
 
       return true;
     } catch (error) {
       isAuthenticated = false;
-
       console.error("Authentication error:", error);
 
       showToast(
@@ -490,15 +439,9 @@
     }
   }
 
-  // ==========================================
-  // AUTH HEADERS
-  // ==========================================
-
   function authHeaders() {
     if (!tg?.initData || !isAuthenticated) {
-      throw new Error(
-        "Avval Mini App'ga Telegram orqali kiring."
-      );
+      throw new Error("Avval Mini App'ga Telegram orqali kiring.");
     }
 
     return {
@@ -507,13 +450,11 @@
   }
 
   // ==========================================
-  // LOAD PROFILE
+  // PROFILE
   // ==========================================
 
   async function loadProfile() {
-    if (!isAuthenticated || !tg?.initData) {
-      return null;
-    }
+    if (!isAuthenticated || !tg?.initData) return null;
 
     try {
       const user = await apiRequest("/api/me", {
@@ -562,10 +503,7 @@
     const quantity = Number(amountInput.value);
 
     if (!validateTelegramUsername(target)) {
-      showToast(
-        "To‘g‘ri Telegram username kiriting (5–32 belgi)."
-      );
-
+      showToast("To‘g‘ri Telegram username kiriting (5–32 belgi).");
       targetInput.focus();
       return;
     }
@@ -575,10 +513,7 @@
       quantity < 50 ||
       quantity > 100000
     ) {
-      showToast(
-        "Stars miqdori 50 dan 100 000 gacha bo‘lishi kerak."
-      );
-
+      showToast("Stars miqdori 50 dan 100 000 gacha bo‘lishi kerak.");
       amountInput.focus();
       return;
     }
@@ -593,24 +528,19 @@
     }
 
     try {
-      const result = await apiRequest(
-        "/api/orders",
-        {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({
-            product: "stars",
-            target,
-            quantity
-          })
-        }
-      );
+      const result = await apiRequest("/api/orders", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          product: "stars",
+          target,
+          quantity
+        })
+      });
 
-      // Buyurtma muvaffaqiyatli yaratildi.
       closeModal(true);
 
-      const total =
-        result.amount_uzs ??
+      const total = result.amount_uzs ??
         quantity * Number(catalog?.stars_price_uzs || 0);
 
       showToast(
@@ -619,18 +549,18 @@
         formatMoney(total)
       );
 
-      console.log("Stars order created:", result);
-
       await Promise.all([
         loadOrders(),
         loadProfile(),
         loadStats()
       ]);
 
+      if (activeTab === "history") {
+        renderHistoryPage();
+      }
     } catch (error) {
       console.error("Order creation error:", error);
       showToast(getErrorMessage(error));
-
     } finally {
       isSubmittingOrder = false;
 
@@ -650,7 +580,6 @@
       showToast(
         "Stars buyurtma berish uchun Mini App'ni Telegram ichidan oching."
       );
-
       return;
     }
 
@@ -678,12 +607,11 @@
     }
 
     updateStarsPrice();
-
     targetInput.focus();
   }
 
   // ==========================================
-  // TOP UP
+  // BALANCE TOP UP
   // ==========================================
 
   $("topUpButton")?.addEventListener("click", () => {
@@ -706,50 +634,46 @@
       description: "Stars buyurtma berish.",
       symbol: "☆"
     },
-
     premium: {
       title: "Telegram Premium",
-      description:
-        "Telegram Premium xizmati hozircha ishga tushirilmagan.",
+      description: "Telegram Premium xizmati hozircha ishga tushirilmagan.",
       symbol: "◇"
     },
-
     gift: {
       title: "Telegram Gift",
-      description:
-        "Telegram Gift xizmati hozircha ishga tushirilmagan.",
+      description: "Telegram Gift xizmati hozircha ishga tushirilmagan.",
       symbol: "♧"
     },
-
     boost: {
       title: "Telegram Boost",
-      description:
-        "Telegram Boost xizmati hozircha ishga tushirilmagan.",
+      description: "Telegram Boost xizmati hozircha ishga tushirilmagan.",
       symbol: "ϟ"
     }
   };
 
+  function openService(serviceId) {
+    const service = services[serviceId];
+    if (!service) return;
+
+    if (serviceId === "stars") {
+      openStarsModal();
+      return;
+    }
+
+    openModal({
+      ...service,
+      actionLabel: "Tushunarli"
+    });
+  }
+
   document.querySelectorAll("[data-service]").forEach((button) => {
     button.addEventListener("click", () => {
-      const serviceId = button.dataset.service;
-      const service = services[serviceId];
-
-      if (!service) return;
-
-      if (serviceId === "stars") {
-        openStarsModal();
-        return;
-      }
-
-      openModal({
-        ...service,
-        actionLabel: "Tushunarli"
-      });
+      openService(button.dataset.service);
     });
   });
 
   // ==========================================
-  // ORDER STATUS
+  // ORDER HELPERS
   // ==========================================
 
   function translateOrderStatus(status) {
@@ -765,10 +689,6 @@
 
     return statuses[status] || status || "Noma’lum";
   }
-
-  // ==========================================
-  // PRODUCT NAME
-  // ==========================================
 
   function getProductName(product) {
     const names = {
@@ -786,17 +706,12 @@
   // ==========================================
 
   async function loadOrders() {
-    if (!isAuthenticated) {
-      return [];
-    }
+    if (!isAuthenticated) return [];
 
     try {
-      const result = await apiRequest(
-        "/api/orders",
-        {
-          headers: authHeaders()
-        }
-      );
+      const result = await apiRequest("/api/orders", {
+        headers: authHeaders()
+      });
 
       orders = Array.isArray(result)
         ? result
@@ -807,122 +722,359 @@
       setText("ordersCount", formatNumber(orders.length));
 
       return orders;
-
     } catch (error) {
       console.error("Orders loading error:", error);
-
-      showToast(
-        "Buyurtmalar tarixini yuklab bo‘lmadi."
-      );
-
+      showToast("Buyurtmalar tarixini yuklab bo‘lmadi.");
       return null;
     }
   }
 
   // ==========================================
-  // SHOW ORDER HISTORY
+  // HOME PAGE
   // ==========================================
 
-  async function showOrderHistory() {
-    if (!isAuthenticated) {
-      showToast(
-        "Buyurtmalar tarixini ko‘rish uchun Telegram orqali kiring."
-      );
+  const homeSections = [
+    document.querySelector(".greeting"),
+    document.querySelector(".balance-card"),
+    document.querySelector("#services"),
+    document.querySelector(".stats-grid"),
+    document.querySelector(".notice-card")
+  ].filter(Boolean);
 
-      return;
-    }
+  let tabContent = $("tabContent");
 
-    try {
-      const list = await loadOrders();
+  if (!tabContent) {
+    tabContent = document.createElement("section");
+    tabContent.id = "tabContent";
+    tabContent.className = "tab-content";
+    tabContent.hidden = true;
 
-      if (list === null) {
-        return;
-      }
+    const nav = document.querySelector(".bottom-nav");
 
-      if (!list.length) {
-        openModal({
-          title: "Buyurtmalar tarixi",
-          description:
-            "Hozircha buyurtmalaringiz mavjud emas.",
-          symbol: "◷",
-          actionLabel: "Yopish"
-        });
-
-        return;
-      }
-
-      const lines = list.slice(0, 10).map((order, index) => {
-        const id = order.id ?? "—";
-        const quantity = formatNumber(order.quantity);
-        const target = order.target || "—";
-        const status = translateOrderStatus(order.status);
-        const amount = formatMoney(order.amount_uzs);
-        const product = getProductName(order.product);
-
-        return (
-          (index + 1) + ". Buyurtma #" + id + "\n" +
-          "Mahsulot: " + product + "\n" +
-          "Miqdori: " + quantity + "\n" +
-          "Username: @" + target + "\n" +
-          "Narxi: " + amount + "\n" +
-          "Holati: " + status
-        );
-      });
-
-      openModal({
-        title: "Buyurtmalar tarixi",
-        description: lines.join("\n\n"),
-        symbol: "◷",
-        actionLabel: "Yopish"
-      });
-
-      if (modalDescription) {
-        modalDescription.style.textAlign = "left";
-        modalDescription.style.maxHeight = "45vh";
-        modalDescription.style.overflowY = "auto";
-        modalDescription.style.whiteSpace = "pre-line";
-      }
-
-    } catch (error) {
-      console.error("History error:", error);
-      showToast(getErrorMessage(error));
+    if (nav) {
+      nav.parentNode.insertBefore(tabContent, nav);
+    } else {
+      document.querySelector(".app-shell")?.appendChild(tabContent);
     }
   }
 
+  function showHomePage() {
+    homeSections.forEach((section) => {
+      section.style.display = "";
+    });
+
+    tabContent.hidden = true;
+    tabContent.innerHTML = "";
+  }
+
   // ==========================================
-  // BOTTOM NAVIGATION
+  // SHOP PAGE
   // ==========================================
 
-  const tabMessages = {
-    home: "Asosiy sahifa",
-    shop: "Do‘kon bo‘limi hozircha tayyorlanmoqda.",
-    rating: "Reyting bo‘limi hozircha tayyorlanmoqda.",
-    profile: "Profil bo‘limi hozircha tayyorlanmoqda."
-  };
+  function renderShopPage() {
+    const products = [
+      {
+        id: "stars",
+        icon: "☆",
+        title: "Telegram Stars",
+        description: "Telegram akkauntingizga Stars"
+      },
+      {
+        id: "premium",
+        icon: "◇",
+        title: "Telegram Premium",
+        description: "Premium obuna xizmati"
+      },
+      {
+        id: "gift",
+        icon: "♧",
+        title: "Telegram Gift",
+        description: "Do‘stingizga sovg‘a yuborish"
+      },
+      {
+        id: "boost",
+        icon: "ϟ",
+        title: "Telegram Boost",
+        description: "Kanal va guruhlar uchun Boost"
+      }
+    ];
+
+    tabContent.innerHTML = `
+      <div class="tab-heading">
+        <h2>Do‘kon</h2>
+        <p>Kerakli xizmatni tanlang</p>
+      </div>
+
+      <div class="tab-product-grid">
+        ${products.map((product) => {
+          const available = product.id === "stars";
+
+          return `
+            <button class="tab-product-card" data-tab-service="${product.id}">
+              <span class="tab-product-icon">${product.icon}</span>
+              <strong>${product.title}</strong>
+              <small>${product.description}</small>
+              <span class="tab-product-status">
+                ${available ? "Buyurtma berish" : "Tez orada"}
+              </span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    tabContent.querySelectorAll("[data-tab-service]").forEach((button) => {
+      button.addEventListener("click", () => {
+        openService(button.dataset.tabService);
+      });
+    });
+  }
+
+  // ==========================================
+  // HISTORY PAGE
+  // ==========================================
+
+  async function renderHistoryPage() {
+    if (!isAuthenticated) {
+      tabContent.innerHTML = `
+        <div class="tab-heading">
+          <h2>Buyurtmalar tarixi</h2>
+          <p>Tarixni ko‘rish uchun Mini App'ni Telegram ichidan oching.</p>
+        </div>
+      `;
+      return;
+    }
+
+    tabContent.innerHTML = `
+      <div class="tab-heading">
+        <h2>Buyurtmalar tarixi</h2>
+        <p>Oxirgi buyurtmalaringiz</p>
+      </div>
+      <div class="tab-loading">Yuklanmoqda...</div>
+    `;
+
+    const list = await loadOrders();
+
+    if (list === null) {
+      tabContent.innerHTML = `
+        <div class="tab-empty">
+          <span>!</span>
+          <strong>Yuklashda xatolik</strong>
+          <p>Buyurtmalarni hozircha yuklab bo‘lmadi.</p>
+          <button class="tab-retry-button" id="historyRetry">Qayta urinish</button>
+        </div>
+      `;
+
+      $("historyRetry")?.addEventListener("click", renderHistoryPage);
+      return;
+    }
+
+    if (!list.length) {
+      tabContent.innerHTML = `
+        <div class="tab-heading">
+          <h2>Buyurtmalar tarixi</h2>
+          <p>Buyurtmalaringiz shu yerda ko‘rinadi.</p>
+        </div>
+        <div class="tab-empty">
+          <span>◷</span>
+          <strong>Hozircha buyurtmalar yo‘q</strong>
+          <p>Do‘kondan birinchi buyurtmangizni berishingiz mumkin.</p>
+          <button class="tab-retry-button" id="goToShop">Do‘konga o‘tish</button>
+        </div>
+      `;
+
+      $("goToShop")?.addEventListener("click", () => showTabPage("shop"));
+      return;
+    }
+
+    tabContent.innerHTML = `
+      <div class="tab-heading">
+        <h2>Buyurtmalar tarixi</h2>
+        <p>Jami ${formatNumber(list.length)} ta buyurtma</p>
+      </div>
+
+      <div class="tab-order-list">
+        ${list.map((order) => `
+          <article class="tab-order-card">
+            <div class="tab-order-top">
+              <strong>Buyurtma #${escapeHTML(order.id)}</strong>
+              <span>${escapeHTML(translateOrderStatus(order.status))}</span>
+            </div>
+            <p>${escapeHTML(getProductName(order.product))}</p>
+            <div class="tab-order-details">
+              <span>Miqdor: ${formatNumber(order.quantity)}</span>
+              <span>Narxi: ${formatMoney(order.amount_uzs)}</span>
+            </div>
+            <small>Qabul qiluvchi: @${escapeHTML(order.target || "—")}</small>
+          </article>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  // ==========================================
+  // RATING PAGE
+  // ==========================================
+
+  async function renderRatingPage() {
+    tabContent.innerHTML = `
+      <div class="tab-heading">
+        <h2>Reyting</h2>
+        <p>NEXAR Stars Market statistikasi</p>
+      </div>
+      <div class="tab-loading">Statistika yuklanmoqda...</div>
+    `;
+
+    let stats = null;
+
+    try {
+      stats = await apiRequest("/api/stats");
+    } catch (error) {
+      console.error("Rating stats error:", error);
+    }
+
+    const completed = stats?.completed_orders ?? 0;
+
+    tabContent.innerHTML = `
+      <div class="tab-heading">
+        <h2>Reyting</h2>
+        <p>NEXAR Stars Market statistikasi</p>
+      </div>
+
+      <div class="tab-stat-card">
+        <span class="tab-stat-icon">✦</span>
+        <strong>${formatNumber(completed)}</strong>
+        <p>Bajarilgan buyurtmalar</p>
+      </div>
+
+      <div class="tab-info-card">
+        <strong>Foydalanuvchilar reytingi</strong>
+        <p>
+          Reyting jadvali hali ishlab chiqilmoqda.
+          U tayyor bo‘lgach, foydalanuvchilar natijalari shu yerda ko‘rsatiladi.
+        </p>
+      </div>
+    `;
+  }
+
+  // ==========================================
+  // PROFILE PAGE
+  // ==========================================
+
+  async function renderProfilePage() {
+    if (!isAuthenticated) {
+      tabContent.innerHTML = `
+        <div class="tab-heading">
+          <h2>Profil</h2>
+          <p>Profil ma’lumotlarini ko‘rish uchun Mini App'ni Telegram ichidan oching.</p>
+        </div>
+      `;
+      return;
+    }
+
+    tabContent.innerHTML = `
+      <div class="tab-heading">
+        <h2>Mening profilim</h2>
+        <p>Hisobingiz haqidagi ma’lumotlar</p>
+      </div>
+      <div class="tab-loading">Profil yuklanmoqda...</div>
+    `;
+
+    const [user] = await Promise.all([
+      loadProfile(),
+      loadOrders()
+    ]);
+
+    if (!user) {
+      tabContent.innerHTML = `
+        <div class="tab-empty">
+          <strong>Profilni yuklab bo‘lmadi</strong>
+          <p>Internet aloqasini tekshirib, qayta urinib ko‘ring.</p>
+          <button class="tab-retry-button" id="profileRetry">Qayta urinish</button>
+        </div>
+      `;
+
+      $("profileRetry")?.addEventListener("click", renderProfilePage);
+      return;
+    }
+
+    const firstName = user.first_name || "Foydalanuvchi";
+    const username = user.username ? "@" + user.username : "Kiritilmagan";
+
+    tabContent.innerHTML = `
+      <div class="tab-heading">
+        <h2>Mening profilim</h2>
+        <p>Shaxsiy ma’lumotlaringiz</p>
+      </div>
+
+      <div class="tab-profile-card">
+        <div class="tab-profile-avatar">
+          ${escapeHTML(firstName.charAt(0).toUpperCase())}
+        </div>
+        <strong>${escapeHTML(firstName)}</strong>
+        <span>${escapeHTML(username)}</span>
+      </div>
+
+      <div class="tab-info-card">
+        <div class="tab-info-row">
+          <span>Telegram ID</span>
+          <strong>${escapeHTML(user.telegram_id || "—")}</strong>
+        </div>
+        <div class="tab-info-row">
+          <span>Balans</span>
+          <strong>${formatMoney(user.balance_uzs)}</strong>
+        </div>
+        <div class="tab-info-row">
+          <span>Buyurtmalarim</span>
+          <strong>${formatNumber(orders.length)}</strong>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==========================================
+  // TAB NAVIGATION
+  // ==========================================
+
+  async function showTabPage(tab) {
+    const allowedTabs = ["home", "shop", "history", "rating", "profile"];
+
+    if (!allowedTabs.includes(tab)) return;
+
+    activeTab = tab;
+
+    document.querySelectorAll("[data-tab]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.tab === tab);
+    });
+
+    if (tab === "home") {
+      showHomePage();
+      return;
+    }
+
+    homeSections.forEach((section) => {
+      section.style.display = "none";
+    });
+
+    tabContent.hidden = false;
+    tabContent.innerHTML = "";
+
+    if (tab === "shop") {
+      renderShopPage();
+    } else if (tab === "history") {
+      await renderHistoryPage();
+    } else if (tab === "rating") {
+      await renderRatingPage();
+    } else if (tab === "profile") {
+      await renderProfilePage();
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   document.querySelectorAll("[data-tab]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      document.querySelectorAll("[data-tab]").forEach((item) => {
-        item.classList.remove("active");
-      });
-
-      button.classList.add("active");
-
-      const tab = button.dataset.tab;
-
-      if (tab === "home") {
-        return;
-      }
-
-      if (tab === "history") {
-        await showOrderHistory();
-        return;
-      }
-
-      showToast(
-        tabMessages[tab] ||
-        "Bu bo‘lim tez orada ishga tushadi."
-      );
+    button.addEventListener("click", () => {
+      showTabPage(button.dataset.tab);
     });
   });
 
@@ -946,9 +1098,7 @@
         console.log("NEXAR application is ready.");
       }
     } else {
-      console.log(
-        "Mini App Telegram ichidan ochilmagan."
-      );
+      console.log("Mini App Telegram ichidan ochilmagan.");
     }
   }
 
