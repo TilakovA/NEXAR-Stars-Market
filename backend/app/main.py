@@ -16,6 +16,7 @@ from .models import User, Order
 from .schemas import TelegramAuthRequest, OrderCreate
 from .security import validate_telegram_init_data, TelegramAuthError
 from .bot import bot, dp
+from .telegram_profile import USERNAME_RE, fetch_profile
 
 
 @asynccontextmanager
@@ -141,6 +142,17 @@ async def me(user: User = Depends(current_user)):
         "first_name": user.first_name,
         "balance_uzs": user.balance_uzs,
     }
+
+
+@app.get("/api/telegram-profile")
+async def telegram_profile(username: str, user: User = Depends(current_user)):
+    handle = username.strip().removeprefix("@")
+    if not USERNAME_RE.fullmatch(handle):
+        raise HTTPException(status_code=400, detail="Username noto‘g‘ri.")
+    profile = await fetch_profile(handle)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Telegram profili topilmadi.")
+    return profile
 
 
 @app.get("/api/catalog")

@@ -242,6 +242,9 @@
   let targetLabel = null;
   let pricePreview = null;
   let orderProfile = null;
+  let recipientProfile = null;
+  let recipientTimer = null;
+  let recipientRequest = 0;
 
   function closeModal(force = false) {
     if (isSubmittingOrder && !force) return;
@@ -301,9 +304,7 @@
       pricePreview.textContent = "";
     }
 
-    if (orderProfile) {
-      orderProfile.hidden = true;
-    }
+    resetRecipient();
 
     const button = $("modalAction");
 
@@ -336,13 +337,21 @@
 
     orderProfile.replaceChildren();
 
-    if (!currentUser) {
+    if (!recipientProfile) {
       orderProfile.hidden = true;
       return;
     }
 
+    // Rasm bo'lmasa bosh harf: emoji yoki bezakli ism bo'lsa username'dan.
+    const initialSource =
+      recipientProfile.name.match(/^[A-Za-z\u00C0-\u04FF]/)?.[0] ||
+      recipientProfile.username;
+
     const avatar = createProfileImage(
-      currentUser,
+      {
+        first_name: initialSource,
+        photo_url: recipientProfile.photo_url
+      },
       "nexar-order-profile-avatar"
     );
 
@@ -350,20 +359,57 @@
     details.className = "nexar-order-profile-details";
 
     const name = document.createElement("strong");
-    name.textContent = getUserFullName();
+    name.textContent = recipientProfile.name;
 
     const username = document.createElement("span");
-    username.textContent = currentUser.username
-      ? "@" + currentUser.username
-      : "Telegram foydalanuvchisi";
+    username.textContent = "@" + recipientProfile.username;
 
     const label = document.createElement("small");
-    label.textContent = "Sizning Telegram profilingiz";
+    label.textContent = "Qabul qiluvchi";
 
     details.append(label, name, username);
     orderProfile.append(avatar, details);
 
     orderProfile.hidden = false;
+  }
+
+  // ==========================================
+  // RECIPIENT PROFILE LOOKUP
+  // ==========================================
+
+  function resetRecipient() {
+    clearTimeout(recipientTimer);
+    recipientRequest += 1;
+    recipientProfile = null;
+    renderOrderProfile();
+  }
+
+  function onRecipientInput() {
+    resetRecipient();
+
+    const username = targetInput.value.trim().replace(/^@/, "");
+
+    if (!validateTelegramUsername(username)) return;
+
+    const requestId = recipientRequest;
+
+    // Yozib bo'lishini kutamiz, har bir harfga so'rov yubormaymiz.
+    recipientTimer = setTimeout(async () => {
+      try {
+        const profile = await apiRequest(
+          "/api/telegram-profile?username=" + encodeURIComponent(username),
+          { headers: authHeaders() }
+        );
+
+        // Javob kelguncha username o'zgargan bo'lsa, tashlab yuboramiz.
+        if (requestId !== recipientRequest) return;
+
+        recipientProfile = profile;
+        renderOrderProfile();
+      } catch (error) {
+        console.warn("Recipient profile:", error);
+      }
+    }, 600);
   }
 
   // ==========================================
@@ -391,6 +437,8 @@
 
         parent.insertBefore(targetInput, amountInput);
       }
+
+      targetInput.addEventListener("input", onRecipientInput);
     }
 
     if (!targetLabel) {
@@ -407,7 +455,6 @@
       orderProfile.id = "nexarOrderProfile";
       orderProfile.hidden = true;
 
-      orderProfile.style.display = "flex";
       orderProfile.style.alignItems = "center";
       orderProfile.style.gap = "12px";
       orderProfile.style.padding = "12px";
@@ -422,6 +469,14 @@
       style.id = "nexarOrderProfileStyles";
 
       style.textContent = `
+        #nexarOrderProfile {
+          display: flex;
+        }
+
+        #nexarOrderProfile[hidden] {
+          display: none;
+        }
+
         .nexar-order-profile-avatar {
           width: 48px;
           height: 48px;
@@ -815,9 +870,6 @@
       amountLabel.hidden = false;
       amountLabel.textContent = "Stars miqdori";
     }
-
-    renderOrderProfile();
-    orderProfile.hidden = false;
 
     updateStarsPrice();
     targetInput.focus();
