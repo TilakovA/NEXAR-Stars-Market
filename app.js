@@ -988,25 +988,21 @@
     const products = [
       {
         id: "stars",
-        icon: "☆",
         title: "Telegram Stars",
         description: "Telegram akkauntingizga Stars"
       },
       {
         id: "premium",
-        icon: "◇",
         title: "Telegram Premium",
         description: "Premium obuna xizmati"
       },
       {
         id: "gift",
-        icon: "♧",
         title: "Telegram Gift",
         description: "Do‘stingizga sovg‘a yuborish"
       },
       {
         id: "boost",
-        icon: "ϟ",
         title: "Telegram Boost",
         description: "Kanal va guruhlar uchun Boost"
       }
@@ -1024,7 +1020,7 @@
 
           return `
             <button class="tab-product-card" data-tab-service="${product.id}">
-              <span class="tab-product-icon">${product.icon}</span>
+              <span class="tab-product-icon">${document.querySelector(`[data-service="${product.id}"] .service-icon`)?.innerHTML || ""}</span>
               <strong>${product.title}</strong>
               <small>${product.description}</small>
               <span class="tab-product-status">
