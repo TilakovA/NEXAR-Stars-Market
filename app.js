@@ -1,8 +1,10 @@
+
 (() => {
   "use strict";
 
   // ==========================================
-  // NEXAR STARS MARKET — API CONFIGURATION
+  // NEXAR STARS MARKET
+  // FRONTEND APPLICATION
   // ==========================================
 
   const API_BASE = "https://lefdauuovr.apps.bot-hosting.cloud";
@@ -12,18 +14,37 @@
 
   let currentUser = null;
   let catalog = null;
-  let isAuthenticated = false;
   let orders = [];
+  let isAuthenticated = false;
+  let isSubmittingOrder = false;
 
   // ==========================================
   // HELPERS
   // ==========================================
 
+  function setText(id, value) {
+    const element = $(id);
+
+    if (element) {
+      element.textContent = value ?? "";
+    }
+  }
+
+  function formatNumber(value) {
+    return new Intl.NumberFormat("uz-UZ").format(
+      Number(value) || 0
+    );
+  }
+
+  function formatMoney(value) {
+    return formatNumber(value) + " so‘m";
+  }
+
   function showToast(message) {
     const element = $("toast");
 
     if (!element) {
-      alert(message);
+      console.log("[NEXAR]", message);
       return;
     }
 
@@ -37,22 +58,44 @@
     }, 2800);
   }
 
-  function formatMoney(value) {
-    return new Intl.NumberFormat("uz-UZ").format(
-      Number(value) || 0
-    ) + " so‘m";
+  function getErrorMessage(error) {
+    if (Array.isArray(error?.detail)) {
+      return error.detail
+        .map((item) => item.msg || "Noto‘g‘ri ma’lumot")
+        .join(", ");
+    }
+
+    return (
+      error?.detail ||
+      error?.message ||
+      "Kutilmagan xatolik yuz berdi."
+    );
   }
 
-  async function apiRequest(path, options = {}) {
-    const response = await fetch(API_BASE + path, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...(options.headers || {})
-      }
-    });
+  // ==========================================
+  // API REQUEST
+  // ==========================================
 
-    let data;
+  async function apiRequest(path, options = {}) {
+    let response;
+
+    try {
+      response = await fetch(API_BASE + path, {
+        ...options,
+        headers: {
+          ...(options.headers || {}),
+          ...(options.body ? {
+            "Content-Type": "application/json"
+          } : {})
+        }
+      });
+    } catch (error) {
+      throw new Error(
+        "Server bilan bog‘lanib bo‘lmadi. Internetni tekshiring."
+      );
+    }
+
+    let data = {};
 
     try {
       data = await response.json();
@@ -61,22 +104,10 @@
     }
 
     if (!response.ok) {
-      throw new Error(
-        data.detail ||
-        data.message ||
-        "Server bilan bog‘lanishda xatolik."
-      );
+      throw new Error(getErrorMessage(data));
     }
 
     return data;
-  }
-
-  function setText(id, value) {
-    const element = $(id);
-
-    if (element) {
-      element.textContent = value;
-    }
   }
 
   // ==========================================
@@ -84,13 +115,19 @@
   // ==========================================
 
   if (tg) {
-    tg.ready();
-    tg.expand();
-
     try {
+      tg.ready();
+      tg.expand();
+
       tg.setHeaderColor("#ffffff");
       tg.setBackgroundColor("#ffffff");
-    } catch (_) {}
+
+      if (tg.enableClosingConfirmation) {
+        // Yopish tasdig‘i keyingi bosqichda kerak bo‘lsa ulanadi.
+      }
+    } catch (error) {
+      console.warn("Telegram initialization:", error);
+    }
   }
 
   // ==========================================
@@ -98,7 +135,9 @@
   // ==========================================
 
   try {
-    if (localStorage.getItem("nexar-theme") === "dark") {
+    const savedTheme = localStorage.getItem("nexar-theme");
+
+    if (savedTheme === "dark") {
       document.body.classList.add("dark");
     }
   } catch (_) {}
@@ -106,25 +145,50 @@
   $("themeToggle")?.addEventListener("click", () => {
     document.body.classList.toggle("dark");
 
+    const isDark = document.body.classList.contains("dark");
+
     try {
       localStorage.setItem(
         "nexar-theme",
-        document.body.classList.contains("dark")
-          ? "dark"
-          : "light"
+        isDark ? "dark" : "light"
       );
+    } catch (_) {}
+
+    try {
+      if (tg) {
+        tg.setHeaderColor(isDark ? "#111c30" : "#ffffff");
+        tg.setBackgroundColor(isDark ? "#111c30" : "#ffffff");
+      }
     } catch (_) {}
   });
 
   // ==========================================
-  // MODAL
+  // MODAL ELEMENTS
   // ==========================================
 
   const modal = $("modalBackdrop");
 
+  const amountInput = $("amountInput");
+  const modalDescription = $("modalDescription");
+  const amountLabel = document.querySelector(
+    'label[for="amountInput"]'
+  );
+
+  let targetInput = null;
+  let targetLabel = null;
+  let pricePreview = null;
+
   function closeModal() {
     if (modal) {
       modal.hidden = true;
+    }
+
+    isSubmittingOrder = false;
+
+    const button = $("modalAction");
+
+    if (button) {
+      button.disabled = false;
     }
   }
 
@@ -134,31 +198,45 @@
     symbol = "✦",
     actionLabel = "Davom etish",
     showAmount = false,
-    onAction
+    onAction = closeModal
   }) {
     setText("modalTitle", title);
     setText("modalDescription", description);
     setText("modalSymbol", symbol);
     setText("modalAction", actionLabel);
 
-    const amountInput = $("amountInput");
+    if (modalDescription) {
+      modalDescription.style.whiteSpace = "pre-line";
+    }
 
     if (amountInput) {
       amountInput.hidden = !showAmount;
       amountInput.value = "";
     }
 
-    const targetInput = $("targetInput");
+    if (amountLabel) {
+      amountLabel.hidden = !showAmount;
+    }
 
     if (targetInput) {
       targetInput.hidden = true;
       targetInput.value = "";
     }
 
-    const actionButton = $("modalAction");
+    if (targetLabel) {
+      targetLabel.hidden = true;
+    }
 
-    if (actionButton) {
-      actionButton.onclick = onAction || closeModal;
+    if (pricePreview) {
+      pricePreview.hidden = true;
+      pricePreview.textContent = "";
+    }
+
+    const button = $("modalAction");
+
+    if (button) {
+      button.disabled = false;
+      button.onclick = onAction;
     }
 
     if (modal) {
@@ -174,38 +252,113 @@
     }
   });
 
-  // ==========================================
-  // STARS TARGET INPUT
-  // ==========================================
-
-  function createTargetInput() {
-    if ($("targetInput")) {
-      return $("targetInput");
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && modal && !modal.hidden) {
+      closeModal();
     }
+  });
 
-    const amountInput = $("amountInput");
+  // ==========================================
+  // STARS FORM ELEMENTS
+  // ==========================================
 
+  function createStarsInputs() {
     if (!amountInput) {
-      return null;
+      return false;
     }
 
-    const input = document.createElement("input");
+    if (!targetInput) {
+      targetInput = $("targetInput");
 
-    input.id = "targetInput";
-    input.type = "text";
-    input.placeholder = "Telegram username (@username)";
-    input.autocomplete = "off";
-    input.className = amountInput.className;
-    input.hidden = true;
+      if (!targetInput) {
+        targetInput = document.createElement("input");
 
-    input.style.width = "100%";
-    input.style.marginBottom = "12px";
-    input.style.boxSizing = "border-box";
+        targetInput.id = "targetInput";
+        targetInput.type = "text";
+        targetInput.placeholder = "Telegram username";
+        targetInput.autocomplete = "off";
+        targetInput.autocapitalize = "none";
+        targetInput.spellcheck = false;
+        targetInput.className = amountInput.className;
 
-    amountInput.parentNode.insertBefore(input, amountInput);
+        targetInput.style.marginBottom = "10px";
 
-    return input;
+        amountInput.parentNode.insertBefore(
+          targetInput,
+          amountInput
+        );
+      }
+    }
+
+    if (!targetLabel) {
+      targetLabel = document.createElement("label");
+
+      targetLabel.htmlFor = "targetInput";
+      targetLabel.className = "input-label";
+      targetLabel.textContent = "Qabul qiluvchi username";
+
+      targetInput.parentNode.insertBefore(
+        targetLabel,
+        targetInput
+      );
+    }
+
+    if (!pricePreview) {
+      pricePreview = document.createElement("p");
+
+      pricePreview.id = "starsPricePreview";
+      pricePreview.hidden = true;
+      pricePreview.style.textAlign = "left";
+      pricePreview.style.fontWeight = "700";
+      pricePreview.style.marginTop = "10px";
+
+      amountInput.parentNode.insertBefore(
+        pricePreview,
+        amountInput.nextSibling
+      );
+    }
+
+    amountInput.type = "number";
+    amountInput.min = "50";
+    amountInput.max = "100000";
+    amountInput.step = "1";
+    amountInput.placeholder = "Masalan: 100";
+    amountInput.inputMode = "numeric";
+
+    return true;
   }
+
+  // ==========================================
+  // STARS PRICE PREVIEW
+  // ==========================================
+
+  function updateStarsPrice() {
+    if (!amountInput || !pricePreview || !catalog) {
+      return;
+    }
+
+    const quantity = Number(amountInput.value);
+    const rate = Number(catalog.stars_price_uzs);
+
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      !Number.isFinite(rate) ||
+      rate <= 0
+    ) {
+      pricePreview.hidden = true;
+      return;
+    }
+
+    const total = quantity * rate;
+
+    pricePreview.textContent =
+      "Jami: " + formatMoney(total);
+
+    pricePreview.hidden = false;
+  }
+
+  amountInput?.addEventListener("input", updateStarsPrice);
 
   // ==========================================
   // LOAD CATALOG
@@ -215,22 +368,30 @@
     try {
       catalog = await apiRequest("/api/catalog");
 
-      const stars = catalog.stars_price_uzs;
+      const rate = Number(catalog.stars_price_uzs);
 
-      if (stars !== undefined && stars !== null) {
-        setText("starsRate", formatMoney(stars));
+      if (Number.isFinite(rate) && rate > 0) {
+        // HTML ichida "so‘m / Stars" allaqachon yozilgan.
+        // Shu sabab faqat raqam chiqariladi.
+        setText("starsRate", formatNumber(rate));
       }
+
+      console.log("Catalog loaded:", catalog);
 
       return catalog;
     } catch (error) {
       console.error("Catalog error:", error);
-      showToast("Mahsulotlarni yuklashda xatolik.");
+
+      showToast(
+        "Mahsulotlar ro‘yxatini yuklab bo‘lmadi."
+      );
+
       return null;
     }
   }
 
   // ==========================================
-  // LOAD STATISTICS
+  // LOAD PUBLIC STATISTICS
   // ==========================================
 
   async function loadStats() {
@@ -239,50 +400,15 @@
 
       setText(
         "completedCount",
-        new Intl.NumberFormat("uz-UZ").format(
-          stats.completed_orders || 0
-        )
+        formatNumber(stats.completed_orders || 0)
       );
     } catch (error) {
-      console.error("Stats error:", error);
+      console.error("Statistics error:", error);
     }
   }
 
   // ==========================================
-  // TELEGRAM AUTHENTICATION
-  // ==========================================
-
-  async function authenticateTelegram() {
-    if (!tg || !tg.initData) {
-      showToast("Mini App'ni Telegram ichidan oching.");
-      return false;
-    }
-
-    try {
-      const result = await apiRequest("/api/auth/telegram", {
-        method: "POST",
-        body: JSON.stringify({
-          init_data: tg.initData
-        })
-      });
-
-      currentUser = result.user;
-      isAuthenticated = true;
-
-      updateUserInterface();
-
-      await loadProfile();
-
-      return true;
-    } catch (error) {
-      console.error("Authentication error:", error);
-      showToast("Telegram orqali tekshirish amalga oshmadi.");
-      return false;
-    }
-  }
-
-  // ==========================================
-  // USER PROFILE
+  // USER INTERFACE
   // ==========================================
 
   function updateUserInterface() {
@@ -297,8 +423,9 @@
 
     if (avatar) {
       avatar.textContent = firstName
+        .trim()
         .charAt(0)
-        .toUpperCase();
+        .toUpperCase() || "N";
     }
 
     setText(
@@ -307,31 +434,66 @@
     );
   }
 
-  async function loadProfile() {
-    if (!tg?.initData) return;
+  // ==========================================
+  // TELEGRAM AUTHENTICATION
+  // ==========================================
+
+  async function authenticateTelegram() {
+    if (!tg?.initData) {
+      isAuthenticated = false;
+
+      console.warn("Telegram initData is missing.");
+
+      return false;
+    }
 
     try {
-      const user = await apiRequest("/api/me", {
-        headers: {
-          Authorization: "Bearer " + tg.initData
+      const result = await apiRequest(
+        "/api/auth/telegram",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            init_data: tg.initData
+          })
         }
-      });
+      );
 
-      currentUser = user;
+      if (!result.authenticated || !result.user) {
+        throw new Error("Telegram avtorizatsiyasi tasdiqlanmadi.");
+      }
+
+      currentUser = result.user;
+      isAuthenticated = true;
+
       updateUserInterface();
+
+      await loadProfile();
+
+      console.log("Telegram authentication successful.");
+
+      return true;
     } catch (error) {
-      console.error("Profile error:", error);
+      isAuthenticated = false;
+
+      console.error("Authentication error:", error);
+
+      showToast(
+        "Telegram orqali kirishda xatolik: " +
+        getErrorMessage(error)
+      );
+
+      return false;
     }
   }
 
   // ==========================================
-  // AUTHORIZATION HEADER
+  // AUTH HEADERS
   // ==========================================
 
   function authHeaders() {
     if (!tg?.initData || !isAuthenticated) {
       throw new Error(
-        "Avval Telegram orqali tizimga kiring."
+        "Avval Mini App'ga Telegram orqali kiring."
       );
     }
 
@@ -341,67 +503,140 @@
   }
 
   // ==========================================
-  // STARS ORDER
+  // LOAD PROFILE
+  // ==========================================
+
+  async function loadProfile() {
+    if (!isAuthenticated || !tg?.initData) {
+      return null;
+    }
+
+    try {
+      const user = await apiRequest("/api/me", {
+        headers: authHeaders()
+      });
+
+      currentUser = user;
+
+      updateUserInterface();
+
+      return user;
+    } catch (error) {
+      console.error("Profile error:", error);
+
+      return null;
+    }
+  }
+
+  // ==========================================
+  // STARS USERNAME VALIDATION
+  // ==========================================
+
+  function validateTelegramUsername(value) {
+    const username = value.trim().replace(/^@/, "");
+
+    // Telegram username: 5-32 ta belgi,
+    // harf bilan boshlanadi, harf/raqam/_ ishlatiladi.
+    const pattern = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
+
+    return pattern.test(username);
+  }
+
+  // ==========================================
+  // CREATE STARS ORDER
   // ==========================================
 
   async function createStarsOrder() {
+    if (isSubmittingOrder) {
+      return;
+    }
+
+    if (!isAuthenticated) {
+      showToast("Avval Telegram orqali tizimga kiring.");
+      return;
+    }
+
+    if (!targetInput || !amountInput) {
+      showToast("Buyurtma formasi topilmadi.");
+      return;
+    }
+
+    const target = targetInput.value.trim().replace(/^@/, "");
+    const quantity = Number(amountInput.value);
+
+    if (!validateTelegramUsername(target)) {
+      showToast(
+        "To‘g‘ri Telegram username kiriting (5–32 belgi)."
+      );
+
+      targetInput.focus();
+
+      return;
+    }
+
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 50 ||
+      quantity > 100000
+    ) {
+      showToast(
+        "Stars miqdori 50 dan 100 000 gacha bo‘lishi kerak."
+      );
+
+      amountInput.focus();
+
+      return;
+    }
+
+    const button = $("modalAction");
+
+    isSubmittingOrder = true;
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Yuborilmoqda...";
+    }
+
     try {
-      const targetInput = createTargetInput();
-      const amountInput = $("amountInput");
-
-      const target = targetInput?.value.trim() || "";
-      const quantity = Number(amountInput?.value);
-
-      if (!target) {
-        showToast("Telegram username kiriting.");
-        targetInput?.focus();
-        return;
-      }
-
-      if (!Number.isInteger(quantity) || quantity < 50) {
-        showToast("Kamida 50 ta Stars kiriting.");
-        amountInput?.focus();
-        return;
-      }
-
-      if (!isAuthenticated) {
-        showToast("Telegram orqali tizimga kiring.");
-        return;
-      }
-
-      const button = $("modalAction");
-
-      if (button) {
-        button.disabled = true;
-        button.textContent = "Yuborilmoqda...";
-      }
-
-      const result = await apiRequest("/api/orders", {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({
-          product: "stars",
-          target: target,
-          quantity: quantity
-        })
-      });
+      const result = await apiRequest(
+        "/api/orders",
+        {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            product: "stars",
+            target: target,
+            quantity: quantity
+          })
+        }
+      );
 
       closeModal();
 
+      const total = result.amount_uzs ??
+        quantity * Number(catalog?.stars_price_uzs || 0);
+
       showToast(
-        "Buyurtma yaratildi. To‘lov kutilmoqda."
+        "Buyurtma #" + result.id +
+        " yaratildi. To‘lov kutilmoqda: " +
+        formatMoney(total)
       );
 
-      console.log("Created order:", result);
+      console.log("Stars order created:", result);
 
-      await loadOrders();
-      await loadProfile();
+      await Promise.all([
+        loadOrders(),
+        loadProfile(),
+        loadStats()
+      ]);
 
     } catch (error) {
-      console.error("Order error:", error);
-      showToast(error.message || "Buyurtma yaratilmadi.");
+      console.error("Order creation error:", error);
+
+      showToast(getErrorMessage(error));
+
     } finally {
-      const button = $("modalAction");
+      isSubmittingOrder = false;
 
       if (button) {
         button.disabled = false;
@@ -415,30 +650,35 @@
   // ==========================================
 
   function openStarsModal() {
-    const targetInput = createTargetInput();
+    if (!isAuthenticated) {
+      showToast(
+        "Stars buyurtma berish uchun Mini App'ni Telegram ichidan oching."
+      );
+
+      return;
+    }
+
+    if (!createStarsInputs()) {
+      showToast("Buyurtma formasi yuklanmadi.");
+      return;
+    }
 
     openModal({
       title: "Telegram Stars",
       description:
-        "Stars miqdorini va qabul qiluvchi Telegram username'ini kiriting.",
+        "Qabul qiluvchi username va Stars miqdorini kiriting.",
       symbol: "☆",
       actionLabel: "Buyurtma berish",
       showAmount: true,
       onAction: createStarsOrder
     });
 
-    const amountInput = $("amountInput");
+    targetInput.hidden = false;
+    targetLabel.hidden = false;
 
-    if (amountInput) {
-      amountInput.type = "number";
-      amountInput.min = "50";
-      amountInput.step = "1";
-      amountInput.placeholder = "Stars miqdori";
-    }
+    amountLabel.textContent = "Stars miqdori";
 
-    if (targetInput) {
-      targetInput.hidden = false;
-    }
+    updateStarsPrice();
   }
 
   // ==========================================
@@ -449,7 +689,7 @@
     openModal({
       title: "Balansni to‘ldirish",
       description:
-        "To‘lov tizimi hali ulanmagan. Bu funksiya keyingi bosqichda faollashtiriladi.",
+        "To‘lov tizimi hali ulanmagan. To‘lov usuli keyingi bosqichda qo‘shiladi.",
       symbol: "+",
       actionLabel: "Tushunarli"
     });
@@ -465,22 +705,25 @@
       description: "Stars buyurtma berish.",
       symbol: "☆"
     },
+
     premium: {
       title: "Telegram Premium",
       description:
-        "Telegram Premium hozircha mavjud emas.",
+        "Telegram Premium xizmati hozircha ishga tushirilmagan.",
       symbol: "◇"
     },
+
     gift: {
       title: "Telegram Gift",
       description:
-        "Telegram Gift xizmati hozircha mavjud emas.",
+        "Telegram Gift xizmati hozircha ishga tushirilmagan.",
       symbol: "♧"
     },
+
     boost: {
       title: "Telegram Boost",
       description:
-        "Telegram Boost xizmati hozircha mavjud emas.",
+        "Telegram Boost xizmati hozircha ishga tushirilmagan.",
       symbol: "ϟ"
     }
   };
@@ -505,41 +748,84 @@
   });
 
   // ==========================================
-  // ORDER HISTORY
+  // ORDER STATUS TRANSLATION
+  // ==========================================
+
+  function translateOrderStatus(status) {
+    const statuses = {
+      pending: "Kutilmoqda",
+      pending_payment: "To‘lov kutilmoqda",
+      paid: "To‘langan",
+      processing: "Jarayonda",
+      completed: "Bajarilgan",
+      cancelled: "Bekor qilingan",
+      failed: "Xatolik"
+    };
+
+    return statuses[status] || status || "Noma’lum";
+  }
+
+  // ==========================================
+  // LOAD ORDERS
   // ==========================================
 
   async function loadOrders() {
-    if (!isAuthenticated) return [];
+    if (!isAuthenticated) {
+      return [];
+    }
 
     try {
-      const result = await apiRequest("/api/orders", {
-        headers: authHeaders()
-      });
+      const result = await apiRequest(
+        "/api/orders",
+        {
+          headers: authHeaders()
+        }
+      );
 
       orders = Array.isArray(result)
         ? result
-        : result.orders || [];
+        : Array.isArray(result.orders)
+          ? result.orders
+          : [];
 
-      setText("ordersCount", orders.length);
+      setText("ordersCount", formatNumber(orders.length));
 
       return orders;
+
     } catch (error) {
-      console.error("Orders error:", error);
+      console.error("Orders loading error:", error);
+
+      showToast(
+        "Buyurtmalar tarixini yuklab bo‘lmadi."
+      );
+
       return [];
     }
   }
 
-  function showOrderHistory() {
+  // ==========================================
+  // SHOW ORDER HISTORY
+  // ==========================================
+
+  async function showOrderHistory() {
     if (!isAuthenticated) {
-      showToast("Buyurtmalarni ko‘rish uchun Telegram orqali kiring.");
+      showToast(
+        "Buyurtmalar tarixini ko‘rish uchun Telegram orqali kiring."
+      );
+
       return;
     }
 
-    loadOrders().then((list) => {
+    const button = $("modalAction");
+
+    try {
+      const list = await loadOrders();
+
       if (!list.length) {
         openModal({
           title: "Buyurtmalar tarixi",
-          description: "Hozircha buyurtmalaringiz mavjud emas.",
+          description:
+            "Hozircha buyurtmalaringiz mavjud emas.",
           symbol: "◷",
           actionLabel: "Yopish"
         });
@@ -548,15 +834,18 @@
       }
 
       const lines = list.slice(0, 10).map((order, index) => {
-        const status = order.status || "unknown";
-        const quantity = order.quantity || 0;
+        const id = order.id ?? "—";
+        const quantity = formatNumber(order.quantity);
         const target = order.target || "—";
+        const status = translateOrderStatus(order.status);
+        const amount = formatMoney(order.amount_uzs);
 
         return (
-          (index + 1) + ". " +
-          quantity + " Stars\n" +
-          "Username: " + target + "\n" +
-          "Holat: " + status
+          (index + 1) + ". Buyurtma #" + id + "\n" +
+          "Mahsulot: " + quantity + " Stars\n" +
+          "Username: @" + target + "\n" +
+          "Narxi: " + amount + "\n" +
+          "Holati: " + status
         );
       });
 
@@ -566,7 +855,19 @@
         symbol: "◷",
         actionLabel: "Yopish"
       });
-    });
+
+      if (modalDescription) {
+        modalDescription.style.textAlign = "left";
+        modalDescription.style.maxHeight = "45vh";
+        modalDescription.style.overflowY = "auto";
+        modalDescription.style.whiteSpace = "pre-line";
+      }
+
+    } catch (error) {
+      console.error("History error:", error);
+
+      showToast(getErrorMessage(error));
+    }
   }
 
   // ==========================================
@@ -575,14 +876,13 @@
 
   const tabMessages = {
     home: "Asosiy sahifa",
-    shop: "Do‘kon bo‘limi",
-    history: "Buyurtmalar tarixi",
-    rating: "Reyting bo‘limi",
-    profile: "Profil bo‘limi"
+    shop: "Do‘kon bo‘limi hozircha tayyorlanmoqda.",
+    rating: "Reyting bo‘limi hozircha tayyorlanmoqda.",
+    profile: "Profil bo‘limi hozircha tayyorlanmoqda."
   };
 
   document.querySelectorAll("[data-tab]").forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       document.querySelectorAll("[data-tab]").forEach((item) => {
         item.classList.remove("active");
       });
@@ -591,10 +891,12 @@
 
       const tab = button.dataset.tab;
 
-      if (tab === "home") return;
+      if (tab === "home") {
+        return;
+      }
 
       if (tab === "history") {
-        showOrderHistory();
+        await showOrderHistory();
         return;
       }
 
@@ -605,10 +907,12 @@
   });
 
   // ==========================================
-  // START APPLICATION
+  // APPLICATION START
   // ==========================================
 
   async function initializeApp() {
+    console.log("NEXAR Stars Market starting...");
+
     await Promise.all([
       loadCatalog(),
       loadStats()
@@ -619,10 +923,12 @@
 
       if (authenticated) {
         await loadOrders();
+
+        console.log("NEXAR application is ready.");
       }
     } else {
       console.log(
-        "NEXAR: Telegram WebApp initData mavjud emas."
+        "Mini App Telegram ichidan ochilmagan."
       );
     }
   }
