@@ -9,3 +9,246 @@
 body.dark{--ink:#edf3ff;--muted:#9cabc3;--panel:rgba(31,47,72,.7);--line:rgba(125,151,187,.22);--shadow:10px 14px 28px rgba(0,0,0,.2),-5px -5px 18px rgba(92,117,153,.05);background:radial-gradient(ellipse at 4% 12%,#243c61 0,transparent 34%),radial-gradient(ellipse at 100% 88%,#164a4b 0,transparent 32%),linear-gradient(145deg,#111c30,#17253b 58%,#102d32);color:var(--ink)}body.dark .balance-card{background:linear-gradient(135deg,rgba(48,68,99,.85),rgba(28,48,75,.62))}body.dark .service-icon,body.dark .notice-icon{background:#263d5d;color:#b8d7ff}body.dark .bottom-nav{background:rgba(24,39,62,.83)}body.dark .nav-item.active{background:#304665;color:#d8eaff}body.dark .modal{background:linear-gradient(145deg,#263a58,#1a2b45)}body.dark .modal input{background:#172943;color:#fff;border-color:#405575}
 @media(min-width:600px){body{padding-top:34px}.app-shell{padding-bottom:125px}.service-card{min-height:170px;padding:20px}.balance-card{padding:29px}.section-block{margin-top:34px}}
 @media(max-width:360px){body{padding-left:12px;padding-right:12px}.service-card{padding:14px;min-height:145px}.service-card strong{font-size:13px}.service-card small{font-size:10px}.section-heading span{display:none}.balance-amount{font-size:34px}}
+
+
+
+/* =================================
+   NEXAR — TAB PAGES
+   Existing visual style preserved
+================================= */
+
+.tab-content {
+  margin-top: 26px;
+  padding: 0 2px 20px;
+  animation: nexarFade .28s ease both;
+}
+
+@keyframes nexarFade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tab-heading {
+  margin: 0 4px 18px;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.6px;
+}
+
+.tab-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.tab-product-card,
+.tab-order-card,
+.tab-stat-card,
+.tab-info-card,
+.tab-profile-card {
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 24px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+
+.tab-product-card {
+  min-height: 145px;
+  padding: 17px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 9px;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.tab-product-card:active {
+  transform: scale(.975);
+}
+
+.tab-product-icon {
+  width: 45px;
+  height: 45px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: #e2ecfb;
+  color: #315d91;
+  font-size: 25px;
+}
+
+.tab-product-card strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tab-product-status {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.tab-loading,
+.tab-empty {
+  padding: 30px 18px;
+  border: 1px solid rgba(255,255,255,.85);
+  border-radius: 23px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.tab-retry-button {
+  margin-top: 12px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(110deg,#263e66,#102039);
+  color: #fff;
+  font: 600 12px Inter,sans-serif;
+}
+
+.tab-order-list {
+  display: grid;
+  gap: 12px;
+}
+
+.tab-order-card {
+  padding: 17px;
+}
+
+.tab-order-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.tab-order-top strong {
+  font-size: 14px;
+}
+
+.tab-order-details {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.tab-stat-card {
+  padding: 22px 17px;
+  text-align: center;
+}
+
+.tab-stat-card strong {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.tab-stat-card span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tab-stat-icon {
+  margin-bottom: 10px;
+  color: #5279a9;
+  font-size: 25px;
+}
+
+.tab-info-card {
+  padding: 18px;
+  margin-top: 14px;
+}
+
+.tab-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(120,145,180,.15);
+  font-size: 12px;
+}
+
+.tab-info-row:last-child {
+  border-bottom: 0;
+}
+
+.tab-info-row span {
+  color: var(--muted);
+}
+
+.tab-info-row strong {
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.tab-profile-card {
+  padding: 23px 18px;
+  margin-bottom: 15px;
+  text-align: center;
+}
+
+.tab-profile-avatar {
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 13px;
+  border-radius: 23px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg,#d9e8ff,#b9d0f2);
+  color: #315d91;
+  font-size: 27px;
+  font-weight: 800;
+  box-shadow: 0 7px 18px rgba(73,94,135,.13);
+}
+
+.tab-profile-card strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.tab-profile-card p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+body.dark .tab-product-card,
+body.dark .tab-order-card,
+body.dark .tab-stat-card,
+body.dark .tab-info-card,
+body.dark .tab-profile-card,
+body.dark .tab-loading,
+body.dark .tab-empty {
+  border-color: rgba(125,151,187,.22);
+}
+
+body.dark .tab-product-icon,
+body.dark .tab-profile-avatar {
+  background: #263d5d;
+  color: #b8d7ff;
+}
+
+body.dark .tab-info-row {
+  border-color: rgba(125,151,187,.18);
+}
+
+@media(max-width:360px) {
+  .tab-heading { font-size: 19px; }
+  .tab-product-card { padding: 14px; }
+}
