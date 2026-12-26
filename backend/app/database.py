@@ -1,5 +1,5 @@
-
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -16,7 +16,7 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
-# PostgreSQL async ulanishi
+# Neon PostgreSQL manzilini asyncpg uchun tayyorlash
 database_url = settings.database_url
 
 if database_url.startswith("postgresql://"):
@@ -26,8 +26,16 @@ if database_url.startswith("postgresql://"):
         1,
     )
 
+url = make_url(database_url)
+
+# asyncpg qo'llamaydigan Neon parametrlarini olib tashlash
+url = url.difference_update_query(
+    ["sslmode", "channel_binding"]
+)
+
+# SSL himoyasini saqlagan holda ulanish
 engine = create_async_engine(
-    database_url,
+    url,
     pool_pre_ping=True,
     connect_args={
         "ssl": True,
@@ -47,16 +55,16 @@ async def get_db():
 
 
 async def init_db() -> None:
-    # Modellarni import qilib, barcha jadvallarni ro'yxatdan o'tkazamiz.
     from . import models  # noqa: F401
 
     async with engine.begin() as connection:
-        # Bir vaqtda jadval yaratish jarayonini himoyalash.
         await connection.execute(
             text("SELECT pg_advisory_xact_lock(727274)")
         )
 
-        await connection.run_sync(Base.metadata.create_all)
+        await connection.run_sync(
+            Base.metadata.create_all
+        )
 
 
 async def close_db() -> None:
