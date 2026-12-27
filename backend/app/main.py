@@ -54,13 +54,10 @@ from .telegram_profile import USERNAME_RE, fetch_profile
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    # Database
     await init_db()
 
-    # Telegram komandalar menyusi
     await setup_commands()
 
-    # Telegram bot polling
     bot_task = asyncio.create_task(
         dp.start_polling(bot)
     )
@@ -446,42 +443,49 @@ async def create_order(
 ):
 
     for limiter in order_limits:
-
         limiter.check(user.telegram_id)
 
-    if payload.product != "stars":
+    amount = 0
+    status = "pending"
+    note = None
 
-        raise HTTPException(
-            status_code=400,
-            detail="Bu xizmat hali ishga tushirilmagan.",
+    if payload.product == "stars":
+
+        amount = (
+            payload.quantity
+            * settings.stars_price_uzs
         )
 
-    if payload.quantity < 50:
+        status = "pending_payment"
 
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Stars buyurtmasi kamida "
-                "50 ta bo‘lishi kerak."
-            ),
+        note = (
+            "To‘lov provayderi va yetkazib "
+            "berish integratsiyasi ulanmagan."
         )
 
-    amount = (
-        payload.quantity
-        * settings.stars_price_uzs
-    )
+    elif payload.product == "premium":
+
+        note = (
+            f"Telegram Premium muddati: "
+            f"{payload.duration_months} oy."
+        )
+
+    elif payload.product == "gift":
+
+        note = f"Gift turi: {payload.gift_type}."
+
+    elif payload.product == "boost":
+
+        note = f"Boost miqdori: {payload.quantity}."
 
     order = Order(
         user_id=user.id,
         product=payload.product,
-        target=payload.target.lstrip("@"),
+        target=payload.target,
         quantity=payload.quantity,
         amount_uzs=amount,
-        status="pending_payment",
-        note=(
-            "To‘lov provayderi va yetkazib "
-            "berish integratsiyasi ulanmagan."
-        ),
+        status=status,
+        note=note,
     )
 
     db.add(order)
@@ -497,6 +501,7 @@ async def create_order(
         "quantity": order.quantity,
         "amount_uzs": order.amount_uzs,
         "status": order.status,
+        "note": order.note,
     }
 
 
@@ -527,6 +532,7 @@ async def list_orders(
             "quantity": order.quantity,
             "amount_uzs": order.amount_uzs,
             "status": order.status,
+            "note": order.note,
             "created_at": (
                 order.created_at.isoformat()
             ),
