@@ -701,11 +701,11 @@
       giftLabel.textContent = "Sovg‘a turi";
       giftLabel.hidden = true;
 
-      giftInput = document.createElement("input");
+      giftInput = document.createElement("select");
       giftInput.id = "giftInput";
-      giftInput.type = "text";
-      giftInput.placeholder = "Masalan: Ayiqcha";
-      giftInput.autocomplete = "off";
+      
+      
+      
       giftInput.maxLength = 80;
       giftInput.hidden = true;
 
@@ -730,7 +730,7 @@
 
   async function loadCatalog() {
     try {
-      catalog = await apiRequest("/api/catalog");
+      catalog = await apiRequest("/api/catalog?t=" + Date.now());
 
       const rate = Number(catalog.stars_price_uzs);
 
@@ -1066,7 +1066,7 @@
 
     const durationMonths = Number(durationSelect?.value);
 
-    if (![3, 6, 12].includes(durationMonths)) {
+    if (!(catalog?.premium_options || []).some(x => Number(x.duration_months) === durationMonths && x.available && Number(x.price_uzs) > 0)) {
       showToast("Obuna muddatini tanlang.");
       return;
     }
@@ -1092,7 +1092,7 @@
     // Server belgilarni Unicode bo'yicha sanaydi (emoji = 1 belgi).
     const length = [...giftType].length;
 
-    if (length < 2 || length > 80) {
+    if (!(catalog?.gifts || []).some(x => String(x.id) === giftType && x.active && Number(x.price_uzs) > 0)) {
       showToast("Sovg‘a turini kiriting (2–80 belgi).");
       giftInput?.focus();
       return;
@@ -1189,7 +1189,7 @@
 
     openModal({
       title: services[serviceId].title,
-      description: description + "\n" + NO_PRICE_NOTE,
+      description: serviceId === "boost" ? description + "\n" + NO_PRICE_NOTE : description,
       symbol: services[serviceId].symbol,
       serviceId,
       actionLabel: "Buyurtma berish",
@@ -1202,6 +1202,23 @@
     return true;
   }
 
+  function fillCatalog(select, items, placeholder, update) {
+    select.replaceChildren();
+    select.add(new Option(placeholder, ""));
+    items.forEach(item => {
+      const opt = new Option(item.label, item.id);
+      opt.dataset.price = item.price;
+      select.add(opt);
+    });
+    select.onchange = update;
+    if (items.length) select.selectedIndex = 1;
+    update();
+  }
+  function catalogPrice(select) {
+    const price = Number(select.selectedOptions[0]?.dataset.price || 0);
+    const desc = document.getElementById("modalDescription");
+    if (desc) desc.textContent = price ? "Narxi: " + price.toLocaleString("uz-UZ") + " UZS" : "Hozircha mavjud emas";
+  }
   function openPremiumModal() {
     if (!openOrderForm(
       "premium",
@@ -1212,6 +1229,7 @@
     showTargetField("Qabul qiluvchi username", "Telegram username");
     durationLabel.hidden = false;
     durationSelect.hidden = false;
+    fillCatalog(durationSelect, (catalog?.premium_options || []).filter(x => x.available && Number(x.price_uzs)>0).map(x => ({id:String(x.duration_months),label:x.duration_months+" oy — "+Number(x.price_uzs).toLocaleString("uz-UZ")+" UZS",price:x.price_uzs})), "Muddatni tanlang", () => catalogPrice(durationSelect));
     targetInput.focus();
   }
 
@@ -1225,6 +1243,7 @@
     showTargetField("Qabul qiluvchi username", "Telegram username");
     giftLabel.hidden = false;
     giftInput.hidden = false;
+    fillCatalog(giftInput, (catalog?.gifts || []).filter(x => x.active && Number(x.price_uzs)>0).map(x => ({id:String(x.id),label:x.name+" — "+Number(x.price_uzs).toLocaleString("uz-UZ")+" UZS",price:x.price_uzs})), "Sovg‘ani tanlang", () => catalogPrice(giftInput));
     targetInput.focus();
   }
 
@@ -1296,7 +1315,7 @@
     const service = services[serviceId];
     if (!service) return;
 
-    if (!catalog && isAuthenticated) await loadCatalog();
+    if (isAuthenticated && !(await loadCatalog())) return;
 
     // Katalog yuklanmasa formani to'smaymiz: yakuniy tekshiruv serverda.
     if (catalog && !isServiceAvailable(serviceId)) {
