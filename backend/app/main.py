@@ -1,5 +1,5 @@
-import asyncio
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import (
@@ -9,43 +9,23 @@ from fastapi import (
     HTTPException,
     Request,
 )
-
-from fastapi.exception_handlers import (
-    request_validation_exception_handler,
-)
-
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-
 from fastapi.middleware.cors import CORSMiddleware
-
 from fastapi.responses import JSONResponse
 
 from sqlalchemy import select, func
-
 from sqlalchemy.exc import IntegrityError
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
-
 from .config import get_settings
-
 from .database import get_db, init_db
-
 from .models import User, Order, UserAdminState
-
 from .admin_api import router as admin_router
-
 from .rate_limit import RateLimiter
-
 from .schemas import TelegramAuthRequest, OrderCreate
-
-from .security import (
-    validate_telegram_init_data,
-    TelegramAuthError,
-)
-
+from .security import validate_telegram_init_data, TelegramAuthError
 from .bot import bot, dp, setup_commands
-
 from .telegram_profile import USERNAME_RE, fetch_profile
 
 
@@ -55,18 +35,13 @@ from .telegram_profile import USERNAME_RE, fetch_profile
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-
     await init_db()
-
     await setup_commands()
 
-    bot_task = asyncio.create_task(
-        dp.start_polling(bot)
-    )
+    bot_task = asyncio.create_task(dp.start_polling(bot))
 
     try:
         yield
-
     finally:
         await dp.stop_polling()
         await bot_task
@@ -85,9 +60,7 @@ app = FastAPI(
     openapi_url=None,
 )
 
-
 settings = get_settings()
-
 app.include_router(admin_router)
 
 
@@ -103,7 +76,6 @@ order_limits = (
 )
 
 profile_user_limit = RateLimiter(20, 60)
-
 profile_total_limit = RateLimiter(120, 60)
 
 
@@ -132,20 +104,39 @@ async def validation_error(
     request: Request,
     exc: RequestValidationError,
 ):
-
     try:
         return await request_validation_exception_handler(
             request,
             exc,
         )
-
     except UnicodeEncodeError:
-
         return JSONResponse(
             status_code=422,
             content={
                 "detail": "So‘rovda noto‘g‘ri belgilar bor."
             },
+        )
+
+
+# ==========================================
+# BLOCKED USER CHECK
+# ==========================================
+
+async def ensure_user_not_blocked(
+    telegram_id: int,
+    db: AsyncSession,
+) -> None:
+    result = await db.execute(
+        select(UserAdminState).where(
+            UserAdminState.telegram_id == telegram_id,
+            UserAdminState.is_blocked.is_(True),
+        )
+    )
+
+    if result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=403,
+            detail="Hisobingiz administrator tomonidan bloklangan.",
         )
 
 
@@ -157,104 +148,57 @@ async def current_user(
     authorization: str | None = Header(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-
-    if not authorization or not authorization.startswith(
-        "Bearer "
-    ):
+    if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=401,
             detail="Avtorizatsiya talab qilinadi.",
         )
 
-    token = authorization.removeprefix(
-        "Bearer "
-    ).strip()
+    token = authorization.removeprefix("Bearer ").strip()
 
     try:
-
-        telegram_user = validate_telegram_init_data(
-            token
-        )
-
+        telegram_user = validate_telegram_init_data(token)
     except TelegramAuthError as exc:
-
         raise HTTPException(
             status_code=401,
             detail=str(exc),
         ) from exc
 
-        blocked = await db.execute(
-        select(UserAdminState).where(
-            UserAdminState.telegram_id == int(telegram_user["id"]),
-            UserAdminState.is_blocked.is_(True),
-        )
-    )
+    telegram_id = int(telegram_user["id"])
 
-    if blocked.scalar_one_or_none():
-        raise HTTPException(
-            status_code=403,
-            detail="Hisobingiz administrator tomonidan bloklangan.",
-        )
-    api_limit.check(
-        int(telegram_user["id"])
-    )
+    await ensure_user_not_blocked(telegram_id, db)
+    api_limit.check(telegram_id)
 
     result = await db.execute(
-        select(User).where(
-            User.telegram_id == int(
-                telegram_user["id"]
-            )
-        )
+        select(User).where(User.telegram_id == telegram_id)
     )
-
     user = result.scalar_one_or_none()
 
     if user is None:
-
         user = User(
-            telegram_id=int(
-                telegram_user["id"]
-            ),
+            telegram_id=telegram_id,
             username=telegram_user.get("username"),
-            first_name=(
-                telegram_user.get("first_name")
-                or "Telegram user"
-            ),
+            first_name=telegram_user.get("first_name") or "Telegram user",
         )
-
         db.add(user)
 
         try:
-
             await db.commit()
-
         except IntegrityError:
-
             await db.rollback()
 
             result = await db.execute(
-                select(User).where(
-                    User.telegram_id == int(
-                        telegram_user["id"]
-                    )
-                )
+                select(User).where(User.telegram_id == telegram_id)
             )
-
             return result.scalar_one()
 
         await db.refresh(user)
 
     else:
-
-        user.username = telegram_user.get(
-            "username"
-        )
-
+        user.username = telegram_user.get("username")
         user.first_name = (
-            telegram_user.get("first_name")
-            or user.first_name
+            telegram_user.get("first_name") or user.first_name
         )
-
         await db.commit()
 
     return user
@@ -266,7 +210,6 @@ async def current_user(
 
 @app.get("/health")
 async def health():
-
     return {
         "status": "ok",
         "service": "nexar-stars-market-api",
@@ -283,82 +226,45 @@ async def telegram_login(
     payload: TelegramAuthRequest,
     db: AsyncSession = Depends(get_db),
 ):
-
     try:
-
-        data = validate_telegram_init_data(
-            payload.init_data
-        )
-
+        data = validate_telegram_init_data(payload.init_data)
     except TelegramAuthError as exc:
-
         raise HTTPException(
             status_code=401,
             detail=str(exc),
         ) from exc
 
-        blocked = await db.execute(
-        select(UserAdminState).where(
-            UserAdminState.telegram_id == int(data["id"]),
-            UserAdminState.is_blocked.is_(True),
-        )
-    )
+    telegram_id = int(data["id"])
 
-    if blocked.scalar_one_or_none():
-        raise HTTPException(
-            status_code=403,
-            detail="Hisobingiz administrator tomonidan bloklangan.",
-        )
-    api_limit.check(int(data["id"]))
+    await ensure_user_not_blocked(telegram_id, db)
+    api_limit.check(telegram_id)
 
     result = await db.execute(
-        select(User).where(
-            User.telegram_id == int(data["id"])
-        )
+        select(User).where(User.telegram_id == telegram_id)
     )
-
     user = result.scalar_one_or_none()
 
     if user is None:
-
         user = User(
-            telegram_id=int(data["id"]),
+            telegram_id=telegram_id,
             username=data.get("username"),
-            first_name=(
-                data.get("first_name")
-                or "Telegram user"
-            ),
+            first_name=data.get("first_name") or "Telegram user",
         )
-
         db.add(user)
-
     else:
-
         user.username = data.get("username")
-
-        user.first_name = (
-            data.get("first_name")
-            or user.first_name
-        )
+        user.first_name = data.get("first_name") or user.first_name
 
     try:
-
         await db.commit()
-
     except IntegrityError:
-
         await db.rollback()
 
         result = await db.execute(
-            select(User).where(
-                User.telegram_id == int(data["id"])
-            )
+            select(User).where(User.telegram_id == telegram_id)
         )
-
         user = result.scalar_one()
-
     else:
-
         await db.refresh(user)
 
     return {
@@ -380,7 +286,6 @@ async def telegram_login(
 async def me(
     user: User = Depends(current_user),
 ):
-
     return {
         "telegram_id": user.telegram_id,
         "username": user.username,
@@ -398,24 +303,20 @@ async def telegram_profile(
     username: str,
     user: User = Depends(current_user),
 ):
-
     handle = username.strip().removeprefix("@")
 
     if not USERNAME_RE.fullmatch(handle):
-
         raise HTTPException(
             status_code=400,
             detail="Username noto‘g‘ri.",
         )
 
     profile_user_limit.check(user.telegram_id)
-
     profile_total_limit.check("t.me")
 
     profile = await fetch_profile(handle)
 
     if profile is None:
-
         raise HTTPException(
             status_code=404,
             detail="Telegram profili topilmadi.",
@@ -430,7 +331,6 @@ async def telegram_profile(
 
 @app.get("/api/catalog")
 async def catalog():
-
     return {
         "currency": "UZS",
         "stars_price_uzs": settings.stars_price_uzs,
@@ -469,7 +369,6 @@ async def create_order(
     user: User = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
-
     for limiter in order_limits:
         limiter.check(user.telegram_id)
 
@@ -478,32 +377,20 @@ async def create_order(
     note = None
 
     if payload.product == "stars":
-
-        amount = (
-            payload.quantity
-            * settings.stars_price_uzs
-        )
-
+        amount = payload.quantity * settings.stars_price_uzs
         status = "pending_payment"
-
         note = (
             "To‘lov provayderi va yetkazib "
             "berish integratsiyasi ulanmagan."
         )
 
     elif payload.product == "premium":
-
-        note = (
-            f"Telegram Premium muddati: "
-            f"{payload.duration_months} oy."
-        )
+        note = f"Telegram Premium muddati: {payload.duration_months} oy."
 
     elif payload.product == "gift":
-
         note = f"Gift turi: {payload.gift_type}."
 
     elif payload.product == "boost":
-
         note = f"Boost miqdori: {payload.quantity}."
 
     order = Order(
@@ -517,9 +404,7 @@ async def create_order(
     )
 
     db.add(order)
-
     await db.commit()
-
     await db.refresh(order)
 
     return {
@@ -542,7 +427,6 @@ async def list_orders(
     user: User = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
-
     result = await db.execute(
         select(Order)
         .where(Order.user_id == user.id)
@@ -561,11 +445,8 @@ async def list_orders(
             "amount_uzs": order.amount_uzs,
             "status": order.status,
             "note": order.note,
-            "created_at": (
-                order.created_at.isoformat()
-            ),
+            "created_at": order.created_at.isoformat(),
         }
-
         for order in orders
     ]
 
@@ -578,7 +459,6 @@ async def list_orders(
 async def public_stats(
     db: AsyncSession = Depends(get_db),
 ):
-
     result = await db.execute(
         select(func.count(Order.id)).where(
             Order.status == "completed"
