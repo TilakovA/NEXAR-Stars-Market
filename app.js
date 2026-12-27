@@ -1206,78 +1206,201 @@
 
   function installCatalogPicker(select, placeholder) {
     if (select._nexarPicker) return select._nexarPicker;
+
     const wrap = document.createElement("div");
     wrap.className = "nexar-picker";
     select.before(wrap);
+
     const trigger = document.createElement("button");
     trigger.type = "button";
     trigger.className = "nexar-picker-trigger";
     trigger.setAttribute("aria-haspopup", "listbox");
     trigger.setAttribute("aria-expanded", "false");
+
     const panel = document.createElement("div");
     panel.className = "nexar-picker-panel";
     panel.hidden = true;
     panel.setAttribute("role", "listbox");
-    wrap.append(trigger, panel);
+
+    wrap.appendChild(trigger);
+    document.body.appendChild(panel);
+
     select.classList.add("nexar-native-hidden");
-    let items = [], active = 0;
-    const close = (focus = false) => {
+
+    let items = [];
+    let active = 0;
+
+    function close(focus = false) {
       panel.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
       if (focus) trigger.focus();
-    };
-    const render = () => {
-      trigger.textContent = select.selectedOptions[0]?.textContent || placeholder;
+    }
+
+    function positionPanel() {
+      const rect = trigger.getBoundingClientRect();
+      const gap = 6;
+      const edge = 8;
+
+      const maxHeight = Math.max(
+        100,
+        Math.min(window.innerHeight * 0.48, 300)
+      );
+
+      panel.style.position = "fixed";
+      panel.style.left = Math.max(
+        edge,
+        Math.min(rect.left, window.innerWidth - rect.width - edge)
+      ) + "px";
+      panel.style.width = Math.min(
+        rect.width,
+        window.innerWidth - edge * 2
+      ) + "px";
+      panel.style.maxHeight = maxHeight + "px";
+
+      const actualHeight = Math.min(panel.scrollHeight, maxHeight);
+      const below = window.innerHeight - rect.bottom - gap - edge;
+      const above = rect.top - gap - edge;
+
+      let top;
+
+      if (below >= Math.min(actualHeight, 160) || below >= above) {
+        top = rect.bottom + gap;
+      } else {
+        top = rect.top - actualHeight - gap;
+      }
+
+      top = Math.max(
+        edge,
+        Math.min(top, window.innerHeight - actualHeight - edge)
+      );
+
+      panel.style.top = top + "px";
+    }
+
+    function render() {
+      trigger.textContent =
+        select.selectedOptions[0]?.textContent || placeholder;
+
       panel.replaceChildren();
+
       items.forEach((item, index) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "nexar-picker-option";
-        b.setAttribute("role", "option");
-        b.setAttribute("aria-selected", String(select.value === String(item.id)));
-        b.tabIndex = index === active ? 0 : -1;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "nexar-picker-option";
+        button.setAttribute("role", "option");
+        button.setAttribute(
+          "aria-selected",
+          String(select.value === String(item.id))
+        );
+        button.tabIndex = index === active ? 0 : -1;
+
         const label = document.createElement("span");
         label.textContent = item.label;
+
         const price = document.createElement("small");
-        price.textContent = Number(item.price).toLocaleString("uz-UZ") + " UZS";
+        price.textContent =
+          Number(item.price).toLocaleString("uz-UZ") + " UZS";
+
         const mark = document.createElement("span");
         mark.className = "nexar-picker-mark";
         mark.setAttribute("aria-hidden", "true");
-        b.append(label, price, mark);
-        b.onclick = () => {
+
+        button.append(label, price, mark);
+
+        button.addEventListener("click", () => {
           select.value = String(item.id);
-          select.dispatchEvent(new Event("change", {bubbles:true}));
+          select.dispatchEvent(
+            new Event("change", { bubbles: true })
+          );
           close(true);
-        };
-        b.onkeydown = e => {
-          if (e.key === "Escape") { e.preventDefault(); close(true); }
-          if (["ArrowDown","ArrowUp","Home","End"].includes(e.key)) {
-            e.preventDefault();
-            active = e.key === "Home" ? 0 : e.key === "End" ? items.length-1 : (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-            render(); panel.children[active]?.focus();
+        });
+
+        button.addEventListener("keydown", event => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            close(true);
+            return;
           }
-        };
-        panel.append(b);
+
+          if (
+            ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)
+          ) {
+            event.preventDefault();
+
+            if (event.key === "Home") active = 0;
+            else if (event.key === "End") active = items.length - 1;
+            else {
+              active = (
+                active +
+                (event.key === "ArrowDown" ? 1 : -1) +
+                items.length
+              ) % items.length;
+            }
+
+            render();
+            const next = panel.children[active];
+            next?.focus();
+            next?.scrollIntoView({ block: "nearest" });
+          }
+        });
+
+        panel.appendChild(button);
       });
-    };
-    trigger.onclick = () => {
-      if (!panel.hidden) { close(); return; }
-      active = Math.max(0, items.findIndex(x => String(x.id) === select.value));
-      render(); panel.hidden = false;
+    }
+
+    trigger.addEventListener("click", () => {
+      if (!panel.hidden) {
+        close();
+        return;
+      }
+
+      active = Math.max(
+        0,
+        items.findIndex(item => String(item.id) === select.value)
+      );
+
+      render();
+      panel.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
-      panel.children[active]?.focus();
-    };
-    trigger.onkeydown = e => { if (e.key === "ArrowDown" && panel.hidden) {e.preventDefault(); trigger.click();} };
-    document.addEventListener("click", e => { if (!wrap.contains(e.target)) close(); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) { e.stopPropagation(); close(true); } });
+      positionPanel();
+
+      panel.children[active]?.focus({ preventScroll: true });
+    });
+
+    document.addEventListener("click", event => {
+      if (
+        !wrap.contains(event.target) &&
+        !panel.contains(event.target)
+      ) {
+        close();
+      }
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !panel.hidden) {
+        event.stopPropagation();
+        close(true);
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (!panel.hidden) close();
+    }, { passive: true });
+
     select.addEventListener("change", render);
+
     const sync = (data, visible) => {
-      items = data; active = 0;
+      items = Array.isArray(data) ? data : [];
+      active = 0;
       wrap.hidden = !visible;
+
       if (!visible) close();
+
       render();
     };
-    select._nexarPicker = {sync};
+
+    select._nexarPicker = { sync };
     return select._nexarPicker;
   }
 
