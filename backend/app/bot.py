@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import html
+import re
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -19,7 +20,7 @@ from sqlalchemy import select, func, update
 
 from .config import get_settings
 from .database import SessionLocal, init_db
-from .models import User, Order, UserAdminState
+from .models import User, Order, UserAdminState, AdminSetting
 
 
 logging.basicConfig(level=logging.INFO)
@@ -829,11 +830,31 @@ async def support_start(callback: CallbackQuery):
         return
 
     SUPPORT_WAITING.add(callback.from_user.id)
+
+    support_username = ""
+    async with SessionLocal() as session:
+        result = await session.execute(
+            select(AdminSetting).where(
+                AdminSetting.key == "support_username"
+            )
+        )
+        setting = result.scalar_one_or_none()
+        if setting and setting.value:
+            candidate = setting.value.strip().lstrip("@")
+            if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", candidate):
+                support_username = candidate
+
+    support_line = (
+        f"\n\nQo‘shimcha aloqa: @{html.escape(support_username)}"
+        if support_username else ""
+    )
+
     await callback.answer()
     await callback.message.answer(
         "🎧 <b>Yordam markazi</b>\n\n"
         "Savolingiz yoki muammoingizni shu yerga yozing. "
-        "Xabaringiz administratorlarga yuboriladi.\n\n"
+        "Xabaringiz administratorlarga yuboriladi."
+        f"{support_line}\n\n"
         "Bekor qilish uchun /cancel buyrug‘ini yuboring.",
         parse_mode="HTML",
     )

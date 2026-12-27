@@ -796,6 +796,39 @@
         setText("starsRate", formatNumber(rate));
       }
 
+      const publicSettings = catalog.public_settings || {};
+      const maintenance = String(publicSettings.maintenance_notice || "").trim();
+      const support = String(publicSettings.support_username || "")
+        .trim().replace(/^@/, "");
+      const panelTitle = String(publicSettings.panel_title || "").trim();
+
+      if (maintenance) {
+        setText("noticeTitle", "📢 Muhim xabar");
+        setText("noticeMessage", maintenance);
+      } else {
+        setText("noticeTitle", "Tez va ishonchli xizmat");
+        setText(
+          "noticeMessage",
+          "Buyurtmalaringiz holatini istalgan vaqtda kuzatib boring."
+        );
+      }
+
+      const supportLink = $("supportLink");
+      if (supportLink) {
+        if (/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(support)) {
+          supportLink.href = "https://t.me/" + support;
+          supportLink.textContent = "🎧 Qo‘llab-quvvatlash";
+          supportLink.hidden = false;
+        } else {
+          supportLink.hidden = true;
+          supportLink.removeAttribute("href");
+        }
+      }
+
+      if (panelTitle) {
+        document.title = panelTitle;
+      }
+
       return catalog;
     } catch (error) {
       console.error("Catalog error:", error);

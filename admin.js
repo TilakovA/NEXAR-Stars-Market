@@ -486,9 +486,14 @@ async function loadStatistics() {
         ]);
 
         $("todayRevenue").textContent = money(stats.daily?.revenue);
+        $("monthlyRevenue").textContent = money(stats.monthly?.revenue);
+        $("monthlyOrders").textContent = Number(stats.monthly?.orders || 0).toLocaleString("uz-UZ");
         $("totalRevenue").textContent = money(dashboard.stats?.revenue);
         $("statisticsOrders").textContent = Number(dashboard.stats?.orders || 0).toLocaleString("uz-UZ");
         $("statisticsUsers").textContent = Number(dashboard.stats?.users || 0).toLocaleString("uz-UZ");
+        $("completedOrders").textContent = Number(dashboard.stats?.completed || 0).toLocaleString("uz-UZ");
+        $("pendingOrders").textContent = Number(dashboard.stats?.pending || 0).toLocaleString("uz-UZ");
+        $("cancelledOrders").textContent = Number(dashboard.stats?.cancelled || 0).toLocaleString("uz-UZ");
 
         const days = stats.last_7_days || [];
 
@@ -908,6 +913,16 @@ async function loadSecurity() {
 
 /* SETTINGS */
 
+function applyPanelTitle(value) {
+    const title = String(value || "").trim() || "NEXAR STARS";
+    const brandTitle = document.querySelector(".brand h2");
+    const breadcrumb = document.querySelector(".breadcrumb");
+
+    if (brandTitle) brandTitle.textContent = title;
+    if (breadcrumb) breadcrumb.textContent = title + " / ADMIN";
+    document.title = title + " — Admin Panel";
+}
+
 async function loadSettings() {
     try {
         const data = await api("/settings");
@@ -920,6 +935,8 @@ async function loadSettings() {
         $("settingPanelTitle").value = values.panel_title || "";
         $("settingSupport").value = values.support_username || "";
         $("settingMaintenance").value = values.maintenance_notice || "";
+
+        applyPanelTitle(values.panel_title);
     } catch (error) {
         handleError(error);
     }
@@ -942,6 +959,7 @@ $("settingsForm").addEventListener("submit", async event => {
             });
         }
 
+        applyPanelTitle(settings.panel_title);
         showToast("Sozlamalar saqlandi.");
     } catch (error) {
         handleError(error);

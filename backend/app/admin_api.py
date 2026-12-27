@@ -4,6 +4,7 @@ from typing import Optional
 import asyncio
 import json
 import secrets
+import re
 
 from fastapi import (
     APIRouter,
@@ -808,16 +809,31 @@ async def update_admin_setting(
     if key not in allowed_keys:
         raise HTTPException(status_code=400, detail="Bu sozlamani o‘zgartirish mumkin emas.")
 
+    value = payload.value.strip()
+
+    if key == "panel_title":
+        if len(value) > 50:
+            raise HTTPException(status_code=400, detail="Panel nomi 50 belgidan oshmasin.")
+
+    elif key == "support_username":
+        value = value.lstrip("@")
+        if value and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", value):
+            raise HTTPException(status_code=400, detail="Support username noto‘g‘ri.")
+
+    elif key == "maintenance_notice":
+        if len(value) > 1000:
+            raise HTTPException(status_code=400, detail="Xabar 1000 belgidan oshmasin.")
+
     row = (await db.execute(
         select(AdminSetting).where(AdminSetting.key == key)
     )).scalar_one_or_none()
 
     if row is None:
-        db.add(AdminSetting(key=key, value=payload.value))
+        db.add(AdminSetting(key=key, value=value))
     else:
-        row.value = payload.value
+        row.value = value
 
     await write_audit(db, admin_id, "setting_updated", "settings", f"{key} updated")
     await db.commit()
 
-    return {"success": True, "key": key, "value": payload.value}
+    return {"success": True, "key": key, "value": value}

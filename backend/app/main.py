@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import get_settings
 from .database import get_db, init_db
-from .models import User, Order, UserAdminState
+from .models import User, Order, UserAdminState, AdminSetting
 from .admin_api import router as admin_router, read_catalog_config
 from .rate_limit import RateLimiter
 from .schemas import TelegramAuthRequest, OrderCreate
@@ -336,6 +336,18 @@ async def catalog(
     config = await read_catalog_config(db)
     premium_prices = config["premium_prices"]
 
+    setting_rows = (await db.execute(
+        select(AdminSetting).where(
+            AdminSetting.key.in_([
+                "panel_title",
+                "support_username",
+                "maintenance_notice",
+            ])
+        )
+    )).scalars().all()
+
+    public_settings = {row.key: row.value for row in setting_rows}
+
     premium_options = [
         {
             "duration_months": months,
@@ -365,6 +377,11 @@ async def catalog(
     return {
         "currency": "UZS",
         "stars_price_uzs": settings.stars_price_uzs,
+        "public_settings": {
+            "panel_title": public_settings.get("panel_title", "").strip(),
+            "support_username": public_settings.get("support_username", "").strip(),
+            "maintenance_notice": public_settings.get("maintenance_notice", "").strip(),
+        },
         "premium_options": premium_options,
         "gifts": active_gifts,
         "products": [
