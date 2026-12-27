@@ -51,10 +51,6 @@ async def setup_commands():
             description="Yordam va foydalanish qo‘llanmasi",
         ),
         BotCommand(
-            command="balance",
-            description="Balansni ko‘rish",
-        ),
-        BotCommand(
             command="admin",
             description="Admin panel",
         ),
