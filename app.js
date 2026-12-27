@@ -1684,28 +1684,14 @@
       return;
     }
 
-    const firstName = user.first_name || "Foydalanuvchi";
-    const username = user.username ? "@" + user.username : "Kiritilmagan";
-
     tabContent.innerHTML = `
       <div class="tab-heading">
-        <h2>Mening profilim</h2>
-        <p>Shaxsiy ma’lumotlaringiz</p>
-      </div>
-
-      <div class="tab-profile-card">
-        <div class="tab-profile-avatar">
-          ${
-            user.photo_url
-              ? `<img src="${escapeHTML(user.photo_url)}"
-                  alt="Telegram profile"
-                  referrerpolicy="no-referrer"
-                  onerror="this.remove()">`
-              : escapeHTML(firstName.charAt(0).toUpperCase())
-          }
+        <div class="tab-profile-title">
+          <h2>Mening profilim</h2>
+          <button type="button" class="tab-profile-open" id="profileOpen"
+            aria-label="Profilni ko‘rish"></button>
         </div>
-        <strong>${escapeHTML(getUserFullName(user))}</strong>
-        <span>${escapeHTML(username)}</span>
+        <p>Shaxsiy ma’lumotlaringiz</p>
       </div>
 
       <div class="tab-info-card">
@@ -1723,7 +1709,67 @@
         </div>
       </div>
     `;
+
+    const profileButton = $("profileOpen");
+
+    profileButton?.append(createProfileImage(user, "tab-profile-avatar"));
+    profileButton?.addEventListener("click", () => openProfileSheet(user));
   }
+
+  // ==========================================
+  // PROFILE MINI PAGE
+  // ==========================================
+
+  function closeProfileSheet() {
+    $("profileSheet")?.remove();
+  }
+
+  function openProfileSheet(user) {
+    closeProfileSheet();
+
+    const backdrop = document.createElement("div");
+    backdrop.className = "modal-backdrop";
+    backdrop.id = "profileSheet";
+
+    const sheet = document.createElement("div");
+    sheet.className = "modal profile-sheet";
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    sheet.setAttribute("aria-label", "Profil");
+
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "modal-close";
+    closeButton.setAttribute("aria-label", "Yopish");
+    closeButton.textContent = "×";
+
+    const name = document.createElement("h2");
+    name.textContent = getUserFullName(user);
+
+    const username = document.createElement("p");
+    username.textContent = user.username
+      ? "@" + user.username
+      : "Username kiritilmagan";
+
+    sheet.append(
+      closeButton,
+      createProfileImage(user, "tab-profile-avatar"),
+      name,
+      username
+    );
+    backdrop.append(sheet);
+
+    closeButton.addEventListener("click", closeProfileSheet);
+    backdrop.addEventListener("click", (event) => {
+      if (event.target === backdrop) closeProfileSheet();
+    });
+
+    document.body.append(backdrop);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeProfileSheet();
+  });
 
   // ==========================================
   // TAB NAVIGATION
