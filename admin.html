@@ -301,11 +301,42 @@
                         <button type="submit" class="primary-btn">Sozlamalarni saqlash</button>
                     </form>
                 </div>
+
+                <div class="panel-card">
+                    <h3>🛠 Texnik xizmat rejimi</h3>
+                    <p>
+                        Mijozlar uchun bot va Mini App xizmatlarini vaqtincha
+                        to'xtatish yoki qayta ishga tushirish.
+                    </p>
+
+                    <div id="maintenanceStatus"
+                         style="font-weight:700;margin:16px 0;">
+                        Holat yuklanmoqda...
+                    </div>
+
+                    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                        <button
+                            type="button"
+                            class="primary-btn"
+                            id="maintenanceStopBtn"
+                            style="background:#b42318;">
+                            ⏸ STOP — Xizmatlarni to'xtatish
+                        </button>
+
+                        <button
+                            type="button"
+                            class="primary-btn"
+                            id="maintenanceStartBtn"
+                            style="background:#16803c;">
+                            ▶ START — Xizmatlarni yoqish
+                        </button>
+                    </div>
+                </div>
             </section>
         </div>
     </main>
 </div>
 <div id="toast" class="toast"></div>
-<script src="admin.js?v=4"></script>
+<script src="admin.js?v=5"></script>
 </body>
 </html>

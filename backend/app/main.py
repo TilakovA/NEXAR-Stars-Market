@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import get_settings
-from .database import get_db, init_db
+from .database import get_db, init_db, SessionLocal
 from .models import User, Order, UserAdminState, AdminSetting
 from .admin_api import router as admin_router, read_catalog_config
 from .rate_limit import RateLimiter
@@ -62,6 +62,40 @@ app = FastAPI(
 
 settings = get_settings()
 app.include_router(admin_router)
+
+
+@app.middleware("http")
+async def maintenance_guard(request: Request, call_next):
+    path = request.url.path
+
+    # Admin panel, katalog va CORS preflight ochiq qoladi.
+    if (
+        request.method != "OPTIONS"
+        and path.startswith("/api/")
+        and not path.startswith("/api/admin/")
+        and path != "/api/catalog"
+    ):
+        async with SessionLocal() as session:
+            result = await session.execute(
+                select(AdminSetting).where(
+                    AdminSetting.key == "maintenance_mode"
+                )
+            )
+            row = result.scalar_one_or_none()
+
+        if row and row.value.strip().lower() == "true":
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "maintenance": True,
+                    "detail": (
+                        "NEXAR STARS MARKET vaqtincha texnik xizmatda. "
+                        "Iltimos, keyinroq qayta urinib ko'ring."
+                    ),
+                },
+            )
+
+    return await call_next(request)
 
 
 # ==========================================
@@ -342,6 +376,7 @@ async def catalog(
                 "panel_title",
                 "support_username",
                 "maintenance_notice",
+                "maintenance_mode",
             ])
         )
     )).scalars().all()
@@ -381,6 +416,9 @@ async def catalog(
             "panel_title": public_settings.get("panel_title", "").strip(),
             "support_username": public_settings.get("support_username", "").strip(),
             "maintenance_notice": public_settings.get("maintenance_notice", "").strip(),
+            "maintenance_mode": (
+                public_settings.get("maintenance_mode", "false").strip().lower() == "true"
+            ),
         },
         "premium_options": premium_options,
         "gifts": active_gifts,

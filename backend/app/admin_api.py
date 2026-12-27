@@ -805,7 +805,7 @@ async def update_admin_setting(
     admin_id: int = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    allowed_keys = {"panel_title", "support_username", "maintenance_notice"}
+    allowed_keys = {"panel_title", "support_username", "maintenance_notice", "maintenance_mode"}
     if key not in allowed_keys:
         raise HTTPException(status_code=400, detail="Bu sozlamani o‘zgartirish mumkin emas.")
 
@@ -823,6 +823,11 @@ async def update_admin_setting(
     elif key == "maintenance_notice":
         if len(value) > 1000:
             raise HTTPException(status_code=400, detail="Xabar 1000 belgidan oshmasin.")
+
+    elif key == "maintenance_mode":
+        value = value.lower()
+        if value not in {"true", "false"}:
+            raise HTTPException(status_code=400, detail="Texnik xizmat holati noto'g'ri.")
 
     row = (await db.execute(
         select(AdminSetting).where(AdminSetting.key == key)

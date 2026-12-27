@@ -4,7 +4,7 @@ import logging
 import html
 import re
 
-from aiogram import Bot, Dispatcher
+from aiogram import BaseMiddleware, Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import (
     Message,
@@ -29,6 +29,41 @@ settings = get_settings()
 
 bot = Bot(token=settings.bot_token)
 dp = Dispatcher()
+
+
+class MaintenanceMiddleware(BaseMiddleware):
+    async def __call__(self, handler, event, data):
+        user = getattr(event, "from_user", None)
+
+        # Administratorlar botni boshqarishda davom etadi.
+        if user and not is_admin(user.id):
+            async with SessionLocal() as session:
+                result = await session.execute(
+                    select(AdminSetting).where(
+                        AdminSetting.key == "maintenance_mode"
+                    )
+                )
+                row = result.scalar_one_or_none()
+
+            if row and row.value.strip().lower() == "true":
+                notice = (
+                    "🛠 NEXAR STARS MARKET texnik xizmatda.\n\n"
+                    "Xizmatlar vaqtincha to'xtatilgan. "
+                    "Iltimos, keyinroq qayta urinib ko'ring."
+                )
+
+                if event.__class__.__name__ == "CallbackQuery":
+                    await event.answer(notice, show_alert=True)
+                elif hasattr(event, "answer"):
+                    await event.answer(notice)
+
+                return None
+
+        return await handler(event, data)
+
+
+dp.message.outer_middleware(MaintenanceMiddleware())
+dp.callback_query.outer_middleware(MaintenanceMiddleware())
 
 
 # ==========================================

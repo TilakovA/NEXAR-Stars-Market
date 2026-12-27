@@ -936,6 +936,10 @@ async function loadSettings() {
         $("settingSupport").value = values.support_username || "";
         $("settingMaintenance").value = values.maintenance_notice || "";
 
+        renderMaintenanceState(
+            String(values.maintenance_mode || "false").toLowerCase() === "true"
+        );
+
         applyPanelTitle(values.panel_title);
     } catch (error) {
         handleError(error);
@@ -964,6 +968,63 @@ $("settingsForm").addEventListener("submit", async event => {
     } catch (error) {
         handleError(error);
     }
+});
+
+function renderMaintenanceState(enabled) {
+    const status = $("maintenanceStatus");
+    const stopBtn = $("maintenanceStopBtn");
+    const startBtn = $("maintenanceStartBtn");
+
+    if (status) {
+        status.textContent = enabled
+            ? "⛔ TEXNIK XIZMAT REJIMI YOQILGAN"
+            : "✅ TIZIM ISHLAYAPTI";
+        status.style.color = enabled ? "#d92d20" : "#16803c";
+    }
+
+    if (stopBtn) stopBtn.disabled = enabled;
+    if (startBtn) startBtn.disabled = !enabled;
+}
+
+async function changeMaintenanceMode(enabled) {
+    const question = enabled
+        ? "Barcha mijozlar uchun bot va Mini App xizmatlari to'xtatiladi. Davom etasizmi?"
+        : "Xizmatlar qayta ishga tushiriladi. Davom etasizmi?";
+
+    if (!window.confirm(question)) return;
+
+    const stopBtn = $("maintenanceStopBtn");
+    const startBtn = $("maintenanceStartBtn");
+
+    if (stopBtn) stopBtn.disabled = true;
+    if (startBtn) startBtn.disabled = true;
+
+    try {
+        await api("/settings/maintenance_mode", {
+            method: "PUT",
+            body: JSON.stringify({
+                value: enabled ? "true" : "false"
+            })
+        });
+
+        renderMaintenanceState(enabled);
+        showToast(
+            enabled
+                ? "Texnik xizmat rejimi yoqildi."
+                : "Xizmatlar qayta ishga tushdi."
+        );
+    } catch (error) {
+        renderMaintenanceState(!enabled);
+        handleError(error);
+    }
+}
+
+$("maintenanceStopBtn").addEventListener("click", () => {
+    changeMaintenanceMode(true);
+});
+
+$("maintenanceStartBtn").addEventListener("click", () => {
+    changeMaintenanceMode(false);
 });
 
 /* PAGE LOADER */

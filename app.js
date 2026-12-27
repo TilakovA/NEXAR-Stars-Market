@@ -798,11 +798,18 @@
 
       const publicSettings = catalog.public_settings || {};
       const maintenance = String(publicSettings.maintenance_notice || "").trim();
+      const maintenanceMode = publicSettings.maintenance_mode === true;
       const support = String(publicSettings.support_username || "")
         .trim().replace(/^@/, "");
       const panelTitle = String(publicSettings.panel_title || "").trim();
 
-      if (maintenance) {
+      if (maintenanceMode) {
+        setText("noticeTitle", "⛔ Texnik xizmat");
+        setText(
+          "noticeMessage",
+          "Market vaqtincha texnik xizmatda. Xizmatlar tez orada qayta ishga tushadi."
+        );
+      } else if (maintenance) {
         setText("noticeTitle", "📢 Muhim xabar");
         setText("noticeMessage", maintenance);
       } else {
