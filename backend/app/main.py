@@ -25,7 +25,7 @@ from .admin_api import router as admin_router, read_catalog_config
 from .rate_limit import RateLimiter
 from .schemas import TelegramAuthRequest, OrderCreate
 from .security import validate_telegram_init_data, TelegramAuthError
-from .bot import bot, dp, setup_commands
+from .bot import bot, dp, setup_commands, notify_order_created
 from .telegram_profile import USERNAME_RE, fetch_profile
 
 
@@ -492,6 +492,8 @@ async def create_order(
     db.add(order)
     await db.commit()
     await db.refresh(order)
+
+    await notify_order_created(user.telegram_id, order)
 
     return {
         "id": order.id,

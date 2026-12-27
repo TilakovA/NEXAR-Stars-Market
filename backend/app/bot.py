@@ -1,6 +1,7 @@
 
 import asyncio
 import logging
+import html
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -85,6 +86,10 @@ async def setup_commands():
             description="Yordam va foydalanish qo‘llanmasi",
         ),
         BotCommand(
+            command="orders",
+            description="Buyurtmalarim tarixi",
+        ),
+        BotCommand(
             command="admin",
             description="Admin panel",
         ),
@@ -108,18 +113,74 @@ def market_keyboard():
             [
                 InlineKeyboardButton(
                     text="🛍 Marketni ochish",
-                    web_app=WebAppInfo(
-                        url=settings.webapp_url
-                    ),
+                    web_app=WebAppInfo(url=settings.webapp_url),
                 )
-            ]
+            ],
+            [
+                InlineKeyboardButton(
+                    text="📦 Buyurtmalarim",
+                    callback_data="user:orders",
+                ),
+                InlineKeyboardButton(
+                    text="🎧 Yordam markazi",
+                    callback_data="user:support",
+                ),
+            ],
         ]
     )
 
 
+
 # ==========================================
-# ADMIN MENYUSI
+# BUYURTMA XABARNOMALARI
 # ==========================================
+
+async def notify_order_created(telegram_id: int, order):
+    try:
+        await bot.send_message(
+            chat_id=telegram_id,
+            text=(
+                "🛍 <b>Yangi buyurtmangiz qabul qilindi!</b>\n\n"
+                f"🆔 Buyurtma: #{order.id}\n"
+                f"📦 Xizmat: {html.escape(str(order.product))}\n"
+                f"👤 Nishon: {html.escape(str(order.target))}\n"
+                f"🔢 Miqdor: {order.quantity}\n"
+                f"💰 Summa: {order.amount_uzs:,} so‘m\n"
+                f"📍 Holat: {order.status}\n\n"
+                "Buyurtma holati o‘zgarganda sizga xabar beramiz."
+            ),
+            parse_mode="HTML",
+        )
+    except Exception:
+        logging.exception("Yangi buyurtma xabarnomasi yuborilmadi.")
+
+
+async def notify_order_status_changed(
+    telegram_id: int,
+    order_id: int,
+    product: str,
+    status: str,
+):
+    labels = {
+        "pending": "⏳ Kutilmoqda",
+        "pending_payment": "💳 To‘lov kutilmoqda",
+        "completed": "✅ Bajarildi",
+        "cancelled": "❌ Bekor qilindi",
+    }
+    try:
+        await bot.send_message(
+            chat_id=telegram_id,
+            text=(
+                "🔔 <b>Buyurtma holati yangilandi!</b>\n\n"
+                f"🆔 Buyurtma: #{order_id}\n"
+                f"📦 Xizmat: {html.escape(str(product))}\n"
+                f"📍 Yangi holat: {labels.get(status, status)}"
+            ),
+            parse_mode="HTML",
+        )
+    except Exception:
+        logging.exception("Buyurtma status xabarnomasi yuborilmadi.")
+
 
 def admin_keyboard():
     return InlineKeyboardMarkup(
@@ -492,7 +553,7 @@ async def admin_orders(callback: CallbackQuery):
             lines.append(
                 f"🆔 #{order.id}\n"
                 f"📌 Xizmat: {order.product}\n"
-                f"👤 Nishon: {order.target}\n"
+                f"👤 Nishon: {html.escape(str(order.target))}\n"
                 f"🔢 Miqdor: {order.quantity}\n"
                 f"💰 Summa: {order.amount_uzs:,} so‘m\n"
                 f"📍 Holat: {order.status}\n"
@@ -747,6 +808,203 @@ async def reject_test_confirm(callback: CallbackQuery):
 # ==========================================
 # BOTNI ISHGA TUSHIRISH
 # ==========================================
+
+
+
+# ==========================================
+# MIJOZLAR UCHUN YORDAM VA BUYURTMALAR
+# ==========================================
+
+SUPPORT_WAITING = set()
+
+
+@dp.callback_query(lambda c: c.data == "user:support")
+async def support_start(callback: CallbackQuery):
+    if not callback.message:
+        await callback.answer()
+        return
+
+    if await is_user_blocked(callback.from_user.id):
+        await callback.answer("Hisobingiz bloklangan.", show_alert=True)
+        return
+
+    SUPPORT_WAITING.add(callback.from_user.id)
+    await callback.answer()
+    await callback.message.answer(
+        "🎧 <b>Yordam markazi</b>\n\n"
+        "Savolingiz yoki muammoingizni shu yerga yozing. "
+        "Xabaringiz administratorlarga yuboriladi.\n\n"
+        "Bekor qilish uchun /cancel buyrug‘ini yuboring.",
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("cancel"))
+async def support_cancel(message: Message):
+    if message.from_user:
+        SUPPORT_WAITING.discard(message.from_user.id)
+    await message.answer("Yordam murojaati bekor qilindi.")
+
+
+@dp.message(Command("orders"))
+async def orders_command(message: Message):
+    if not message.from_user:
+        return
+    if await reject_if_blocked(message):
+        return
+    await show_user_orders(message, message.from_user.id)
+
+
+@dp.callback_query(lambda c: c.data == "user:orders")
+async def orders_callback(callback: CallbackQuery):
+    if await is_user_blocked(callback.from_user.id):
+        await callback.answer("Hisobingiz bloklangan.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message:
+        await show_user_orders(callback.message, callback.from_user.id)
+
+
+async def show_user_orders(message: Message, telegram_id: int | None = None):
+    if telegram_id is None:
+        if not message.from_user:
+            return
+        telegram_id = message.from_user.id
+
+    async with SessionLocal() as session:
+        result = await session.execute(
+            select(User).where(
+                User.telegram_id == telegram_id
+            )
+        )
+        user = result.scalar_one_or_none()
+
+        if user is None:
+            await message.answer("Hozircha buyurtmalaringiz mavjud emas.")
+            return
+
+        result = await session.execute(
+            select(Order)
+            .where(Order.user_id == user.id)
+            .order_by(Order.created_at.desc())
+            .limit(10)
+        )
+        orders = result.scalars().all()
+
+    if not orders:
+        await message.answer(
+            "📦 <b>Buyurtmalarim</b>\n\n"
+            "Hozircha buyurtmalaringiz mavjud emas.",
+            parse_mode="HTML",
+            reply_markup=market_keyboard(),
+        )
+        return
+
+    labels = {
+        "pending": "⏳ Kutilmoqda",
+        "pending_payment": "💳 To‘lov kutilmoqda",
+        "completed": "✅ Bajarildi",
+        "cancelled": "❌ Bekor qilindi",
+    }
+
+    lines = ["📦 <b>SO‘NGGI BUYURTMALARIM</b>\n"]
+    for order in orders:
+        lines.append(
+            f"🆔 <b>#{order.id}</b>\n"
+            f"📦 Xizmat: {html.escape(str(order.product))}\n"
+            f"👤 Nishon: {html.escape(str(order.target))}\n"
+            f"🔢 Miqdor: {order.quantity}\n"
+            f"💰 Summa: {order.amount_uzs:,} so‘m\n"
+            f"📍 Holat: {labels.get(order.status, order.status)}\n"
+        )
+
+    await message.answer(
+        "\n".join(lines),
+        parse_mode="HTML",
+        reply_markup=market_keyboard(),
+    )
+
+
+@dp.message(
+    lambda m: (
+        m.chat.type == "private"
+        and m.from_user is not None
+        and m.from_user.id in SUPPORT_WAITING
+    )
+)
+async def receive_support_message(message: Message):
+    user_id = message.from_user.id
+
+    if message.text and message.text.startswith("/"):
+        return
+
+    SUPPORT_WAITING.discard(user_id)
+
+    if await reject_if_blocked(message):
+        return
+
+    sent = 0
+    for admin_id in settings.admins:
+        try:
+            await bot.send_message(
+                admin_id,
+                "🎧 <b>YANGI MIJOZ MUROJAATI</b>\n\n"
+                f"👤 Ism: {html.escape(message.from_user.full_name)}\n"
+                f"🆔 Mijoz ID: <code>{user_id}</code>\n"
+                f"📱 Username: @{html.escape(message.from_user.username or 'yo‘q')}\n\n"
+                "Javob berish uchun ushbu xabarga Reply qiling.",
+                parse_mode="HTML",
+            )
+            await bot.copy_message(
+                chat_id=admin_id,
+                from_chat_id=message.chat.id,
+                message_id=message.message_id,
+            )
+            sent += 1
+        except Exception:
+            logging.exception("Mijoz murojaatini adminga yuborib bo‘lmadi.")
+
+    if sent:
+        await message.answer(
+            "✅ Murojaatingiz administratorga yuborildi. "
+            "Javob kelganda shu bot orqali olasiz."
+        )
+    else:
+        await message.answer(
+            "⚠️ Hozir murojaatni yuborib bo‘lmadi. "
+            "Birozdan keyin qayta urinib ko‘ring."
+        )
+
+
+@dp.message(
+    lambda m: (
+        m.chat.type == "private"
+        and m.from_user is not None
+        and m.from_user.id in settings.admins
+        and m.reply_to_message is not None
+        and m.reply_to_message.text is not None
+        and "🆔 Mijoz ID: " in m.reply_to_message.text
+    )
+)
+async def admin_support_reply(message: Message):
+    header = message.reply_to_message.text
+    try:
+        marker = "🆔 Mijoz ID: "
+        customer_id = int(
+            header.split(marker, 1)[1].splitlines()[0].strip()
+        )
+        await bot.copy_message(
+            chat_id=customer_id,
+            from_chat_id=message.chat.id,
+            message_id=message.message_id,
+        )
+        await message.reply("✅ Javob mijozga yuborildi.")
+    except Exception:
+        logging.exception("Admin javobini mijozga yuborishda xato.")
+        await message.reply(
+            "❌ Javob yuborilmadi. Mijoz botni bloklagan bo‘lishi mumkin."
+        )
+
 
 async def main():
     await init_db()

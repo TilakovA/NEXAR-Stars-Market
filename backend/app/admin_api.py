@@ -208,9 +208,23 @@ async def update_order_status(
     if payload.note is not None:
         order.note = payload.note
 
+    owner_result = await db.execute(
+        select(User).where(User.id == order.user_id)
+    )
+    owner = owner_result.scalar_one_or_none()
+
     await write_audit(db, admin_id, "order_status_changed", "order", f"Order #{order.id}: {old_status} -> {payload.status}")
     await db.commit()
     await db.refresh(order)
+
+    if old_status != order.status and owner is not None:
+        from .bot import notify_order_status_changed
+        await notify_order_status_changed(
+            owner.telegram_id,
+            order.id,
+            order.product,
+            order.status,
+        )
 
     return {"success": True, "id": order.id, "status": order.status}
 
