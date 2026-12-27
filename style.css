@@ -437,3 +437,11 @@ body.dark .tab-info-row {
   outline: 2px solid #559cff;
   outline-offset: 2px;
 }
+
+
+/* NEXAR HIDDEN SELECT FIX */
+#durationSelect[hidden],
+#giftInput[hidden],
+.modal .input-label[hidden] {
+    display: none !important;
+}
