@@ -228,6 +228,90 @@ async def admin_dashboard():
 # /START
 # ==========================================
 
+# ==========================================
+# MAJBURIY KANAL OBUNASI
+# ==========================================
+
+REQUIRED_CHANNELS = (
+    "@NexarUz_rasmiy",
+    "@Developer_Premium_Service",
+)
+
+
+def subscription_keyboard():
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(
+                text="📢 1-Kanalga obuna bo‘lish",
+                url="https://t.me/NexarUz_rasmiy",
+            )],
+            [InlineKeyboardButton(
+                text="💎 2-Kanalga obuna bo‘lish",
+                url="https://t.me/Developer_Premium_Service",
+            )],
+            [InlineKeyboardButton(
+                text="✅ OBUNANI TEKSHIRISH",
+                callback_data="subscription:check",
+            )],
+        ]
+    )
+
+
+async def is_subscribed(bot, user_id: int) -> bool:
+    for channel in REQUIRED_CHANNELS:
+        try:
+            member = await bot.get_chat_member(
+                chat_id=channel,
+                user_id=user_id,
+            )
+            status = getattr(member.status, "value", member.status)
+
+            if status in ("member", "administrator", "creator"):
+                continue
+
+            if status == "restricted" and getattr(member, "is_member", False):
+                continue
+
+            return False
+        except Exception:
+            logging.exception("Obunani tekshirish xatosi: %s", channel)
+            return False
+
+    return True
+
+
+async def send_market_welcome(message: Message):
+    first_name = message.from_user.first_name or "foydalanuvchi"
+
+    await message.answer(
+        f"🌟 NEXAR STARS MARKET\n\n"
+        f"Assalomu alaykum, {first_name}! 👋\n\n"
+        "NEXAR Stars Market'ga xush kelibsiz!\n\n"
+        "Telegram Stars va boshqa xizmatlar "
+        "uchun quyidagi tugmani bosing.\n\n"
+        "❓ Yordam kerak bo‘lsa /help "
+        "buyrug‘idan foydalaning.",
+        reply_markup=market_keyboard(),
+    )
+
+
+async def send_subscription_required(message: Message):
+    await message.answer(
+        "🌟 <b>NEXAR STARS MARKET</b>\n\n"
+        "Marketdan foydalanish uchun quyidagi "
+        "kanallarga obuna bo‘lishingiz kerak. 👇\n\n"
+        "1️⃣ Birinchi kanalga obuna bo‘ling.\n"
+        "2️⃣ Ikkinchi kanalga obuna bo‘ling.\n"
+        "3️⃣ «OBUNANI TEKSHIRISH» tugmasini bosing.\n\n"
+        "✅ Obuna tasdiqlangach, Market ochiladi!",
+        reply_markup=subscription_keyboard(),
+        parse_mode="HTML",
+    )
+
+
+# ==========================================
+# /START
+# ==========================================
 @dp.message(Command("start"))
 async def start(message: Message):
     if message.chat.type != "private":
@@ -243,23 +327,33 @@ async def start(message: Message):
     if await reject_if_blocked(message):
         return
 
-    first_name = message.from_user.first_name or "foydalanuvchi"
+    if not await is_subscribed(message.bot, message.from_user.id):
+        await send_subscription_required(message)
+        return
 
-    await message.answer(
-        f"🌟 NEXAR STARS MARKET\n\n"
-        f"Assalomu alaykum, {first_name}! 👋\n\n"
-        "NEXAR Stars Market'ga xush kelibsiz!\n\n"
-        "Telegram Stars va boshqa xizmatlar "
-        "uchun quyidagi tugmani bosing.\n\n"
-        "❓ Yordam kerak bo‘lsa /help "
-        "buyrug‘idan foydalaning.",
-        reply_markup=market_keyboard(),
-    )
+    await send_market_welcome(message)
 
 
 # ==========================================
-# /HELP
+# OBUNANI TEKSHIRISH
 # ==========================================
+@dp.callback_query(lambda c: c.data == "subscription:check")
+async def check_subscription(callback: CallbackQuery):
+    if not await is_subscribed(callback.bot, callback.from_user.id):
+        await callback.answer(
+            "❌ Ikkala kanalga ham obuna bo‘ling!",
+            show_alert=True,
+        )
+        return
+
+    await callback.answer("✅ Obuna tasdiqlandi!")
+
+    if callback.message:
+        await callback.message.answer(
+            "🎉 Tabriklaymiz! Obunangiz tasdiqlandi."
+        )
+        await send_market_welcome(callback.message)
+
 
 @dp.message(Command("help"))
 async def help_command(message: Message):
