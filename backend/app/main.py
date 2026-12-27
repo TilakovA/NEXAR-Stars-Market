@@ -16,9 +16,8 @@ from .models import User, Order
 from .rate_limit import RateLimiter
 from .schemas import TelegramAuthRequest, OrderCreate
 from .security import validate_telegram_init_data, TelegramAuthError
-from .bot import bot, dp
+from .bot import bot, dp, setup_commands
 from .telegram_profile import USERNAME_RE, fetch_profile
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
