@@ -1,69 +1,364 @@
+
 <!doctype html>
 <html lang="uz">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#08091b">
-  <title>NEXAR — Admin Panel</title>
+  <meta name="theme-color" content="#080a18">
+
+  <title>NEXAR — Admin Control Center</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=1">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="admin.css?v=2">
+
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
+
 <body>
   <div class="app">
+
+    <!-- SIDEBAR -->
     <aside class="sidebar">
-      <div class="brand"><span class="brand-star">✦</span><div><b>NEXAR</b><small>STARS MARKET</small></div></div>
-      <div class="admin-card"><div class="admin-avatar">N</div><div><small>ADMINISTRATOR</small><b id="adminName">Admin</b><span>Bosh admin</span></div></div>
+
+      <div class="brand">
+        <span class="brand-star">✦</span>
+        <div>
+          <b>NEXAR</b>
+          <small>STARS MARKET</small>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <div class="admin-avatar">N</div>
+        <div>
+          <small>ADMINISTRATOR</small>
+          <b id="adminName">Admin</b>
+          <span>Bosh administrator</span>
+        </div>
+      </div>
+
+      <!-- NAVIGATION -->
       <nav id="sideNav">
-        <button class="nav active" data-page="dashboard">⌂ <span>Bosh sahifa</span></button>
-        <button class="nav" data-page="orders">▣ <span>Buyurtmalar</span></button>
-        <button class="nav" data-page="users">♙ <span>Foydalanuvchilar</span></button>
-        <button class="nav" data-page="services">◇ <span>Xizmatlar</span></button>
-        <button class="nav" data-page="statistics">▥ <span>Statistika</span></button>
-        <button class="nav" data-page="notifications">♧ <span>Xabarnomalar</span></button>
-        <button class="nav" data-page="security">⬡ <span>Xavfsizlik</span></button>
-        <button class="nav" data-page="settings">⚙ <span>Sozlamalar</span></button>
+
+        <button class="nav active" data-page="dashboard">
+          ⌂ <span>Bosh sahifa</span>
+        </button>
+
+        <button class="nav" data-page="orders">
+          ▣ <span>Buyurtmalar</span>
+        </button>
+
+        <button class="nav" data-page="users">
+          ♙ <span>Foydalanuvchilar</span>
+        </button>
+
+        <button class="nav" data-page="services">
+          ◇ <span>Xizmatlar</span>
+        </button>
+
+        <button class="nav" data-page="statistics">
+          ▥ <span>Statistika</span>
+        </button>
+
+        <button class="nav" data-page="notifications">
+          ♧ <span>Xabarnomalar</span>
+        </button>
+
+        <button class="nav" data-page="security">
+          ⬡ <span>Xavfsizlik</span>
+        </button>
+
+        <button class="nav" data-page="settings">
+          ⚙ <span>Sozlamalar</span>
+        </button>
+
       </nav>
-      <div class="sidebar-foot">NEXAR ADMIN <span>v1.0</span></div>
+
+      <div class="sidebar-foot">
+        NEXAR ADMIN
+        <span>v2.0</span>
+      </div>
+
     </aside>
 
+    <!-- MAIN CONTENT -->
     <main class="main">
-      <header class="topbar"><div><span class="live-dot"></span><b>Bot online</b><small id="connectionText">Tekshirilmoqda...</small></div><span class="top-label">ADMIN CONTROL CENTER</span></header>
-      <section class="welcome"><div><small>NEXAR STARS MARKET</small><h1>Xush kelibsiz, <span id="welcomeName">Admin</span>! 👑</h1><p>Biznesingizni bitta joydan boshqaring.</p></div><div class="rocket">🚀</div></section>
 
-      <section id="dashboardPage" class="page active">
-        <div class="section-title"><div><h2>Bosh sahifa</h2><p>Tizimning umumiy ko‘rinishi</p></div><button class="outline-btn" id="refreshBtn">↻ Yangilash</button></div>
-        <div class="stats">
-          <article class="stat"><span class="stat-icon blue">♙</span><small>Foydalanuvchilar</small><strong id="usersStat">—</strong><em>Jami ro‘yxatdan o‘tgan</em></article>
-          <article class="stat"><span class="stat-icon purple">▣</span><small>Buyurtmalar</small><strong id="ordersStat">—</strong><em>Jami buyurtmalar</em></article>
-          <article class="stat"><span class="stat-icon green">✓</span><small>Bajarilgan</small><strong id="completedStat">—</strong><em>Muvaffaqiyatli</em></article>
-          <article class="stat"><span class="stat-icon orange">◷</span><small>Kutilayotgan</small><strong id="pendingStat">—</strong><em>Ko‘rib chiqish kerak</em></article>
+      <!-- TOP BAR -->
+      <header class="topbar">
+
+        <div>
+          <span class="live-dot"></span>
+          <b>Bot online</b>
+          <small id="connectionText">Tekshirilmoqda...</small>
         </div>
-        <div class="panel"><div class="panel-head"><div><h3>Tez amallar</h3><p>Kerakli bo‘limga tez o‘tish</p></div></div><div class="quick-actions"><button data-go="orders">▣<b>Buyurtmalar</b><small>Boshqarish</small></button><button data-go="users">♙<b>Foydalanuvchilar</b><small>Qidirish</small></button><button data-go="statistics">▥<b>Statistika</b><small>Hisobot</small></button><button data-go="notifications">♧<b>Xabarnoma</b><small>Yuborish</small></button></div></div>
-        <div class="panel"><div class="panel-head"><div><h3>So‘nggi buyurtmalar</h3><p>Oxirgi 8 ta buyurtma</p></div><button class="text-btn" data-go="orders">Barchasi →</button></div><div id="recentOrders" class="table-wrap"><div class="loading">Ma’lumot yuklanmoqda...</div></div></div>
+
+        <span class="top-label">
+          ADMIN CONTROL CENTER
+        </span>
+
+      </header>
+
+      <!-- WELCOME BANNER -->
+      <section class="welcome">
+
+        <div>
+          <small>NEXAR STARS MARKET</small>
+
+          <h1>
+            Xush kelibsiz,
+            <span id="welcomeName">Admin</span>! 👑
+          </h1>
+
+          <p>
+            Biznesingiz va buyurtmalaringizni
+            bitta joydan boshqaring.
+          </p>
+        </div>
+
+        <div class="rocket">🚀</div>
+
       </section>
 
+      <!-- DASHBOARD -->
+      <section id="dashboardPage" class="page active">
+
+        <div class="section-title">
+
+          <div>
+            <h2>Bosh sahifa</h2>
+            <p>Tizimning umumiy ko‘rinishi</p>
+          </div>
+
+          <button class="outline-btn" id="refreshBtn">
+            ↻ Yangilash
+          </button>
+
+        </div>
+
+        <!-- STATISTICS -->
+        <div class="stats">
+
+          <article class="stat">
+            <span class="stat-icon blue">♙</span>
+            <small>Foydalanuvchilar</small>
+            <strong id="usersStat">—</strong>
+            <em>Jami ro‘yxatdan o‘tgan</em>
+          </article>
+
+          <article class="stat">
+            <span class="stat-icon purple">▣</span>
+            <small>Buyurtmalar</small>
+            <strong id="ordersStat">—</strong>
+            <em>Jami buyurtmalar</em>
+          </article>
+
+          <article class="stat">
+            <span class="stat-icon green">✓</span>
+            <small>Bajarilgan</small>
+            <strong id="completedStat">—</strong>
+            <em>Muvaffaqiyatli buyurtmalar</em>
+          </article>
+
+          <article class="stat">
+            <span class="stat-icon orange">◷</span>
+            <small>Kutilayotgan</small>
+            <strong id="pendingStat">—</strong>
+            <em>Ko‘rib chiqish kerak</em>
+          </article>
+
+        </div>
+
+        <!-- QUICK ACTIONS -->
+        <div class="panel">
+
+          <div class="panel-head">
+            <div>
+              <h3>Tezkor amallar</h3>
+              <p>Kerakli bo‘limga tez o‘tish</p>
+            </div>
+          </div>
+
+          <div class="quick-actions">
+
+            <button data-go="orders">
+              ▣
+              <b>Buyurtmalar</b>
+              <small>Boshqarish</small>
+            </button>
+
+            <button data-go="users">
+              ♙
+              <b>Foydalanuvchilar</b>
+              <small>Qidirish</small>
+            </button>
+
+            <button data-go="statistics">
+              ▥
+              <b>Statistika</b>
+              <small>Hisobot</small>
+            </button>
+
+            <button data-go="notifications">
+              ♧
+              <b>Xabarnoma</b>
+              <small>Yuborish</small>
+            </button>
+
+          </div>
+
+        </div>
+
+        <!-- RECENT ORDERS -->
+        <div class="panel">
+
+          <div class="panel-head">
+
+            <div>
+              <h3>So‘nggi buyurtmalar</h3>
+              <p>Oxirgi 8 ta buyurtma</p>
+            </div>
+
+            <button class="text-btn" data-go="orders">
+              Barchasi →
+            </button>
+
+          </div>
+
+          <div id="recentOrders" class="table-wrap">
+            <div class="loading">
+              Ma’lumot yuklanmoqda...
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ORDERS -->
       <section id="ordersPage" class="page">
-        <div class="section-title"><div><h2>Buyurtmalar</h2><p>Barcha buyurtmalarni ko‘rish va holatini boshqarish</p></div></div>
-        <div class="filters"><select id="orderFilter"><option value="">Barcha holatlar</option><option value="pending">Kutilmoqda</option><option value="pending_payment">To‘lov kutilmoqda</option><option value="completed">Bajarilgan</option><option value="cancelled">Bekor qilingan</option></select><button class="outline-btn" id="ordersRefresh">↻ Yangilash</button></div>
-        <div class="panel"><div id="ordersList" class="table-wrap"><div class="loading">Yuklanmoqda...</div></div></div>
+
+        <div class="section-title">
+          <div>
+            <h2>Buyurtmalar</h2>
+            <p>Barcha buyurtmalarni ko‘rish va holatini boshqarish</p>
+          </div>
+        </div>
+
+        <div class="filters">
+
+          <select id="orderFilter">
+            <option value="">Barcha holatlar</option>
+            <option value="pending">Kutilmoqda</option>
+            <option value="pending_payment">To‘lov kutilmoqda</option>
+            <option value="completed">Bajarilgan</option>
+            <option value="cancelled">Bekor qilingan</option>
+          </select>
+
+          <button class="outline-btn" id="ordersRefresh">
+            ↻ Yangilash
+          </button>
+
+        </div>
+
+        <div class="panel">
+
+          <div id="ordersList" class="table-wrap">
+            <div class="loading">
+              Buyurtmalar yuklanmoqda...
+            </div>
+          </div>
+
+        </div>
+
       </section>
 
+      <!-- USERS -->
       <section id="usersPage" class="page">
-        <div class="section-title"><div><h2>Foydalanuvchilar</h2><p>Telegram ID yoki username orqali qidirish</p></div></div>
-        <div class="search-row"><input id="userSearch" placeholder="Telegram ID yoki username..."><button class="primary-btn" id="userSearchBtn">Qidirish</button></div>
-        <div class="panel"><div id="usersList" class="table-wrap"><div class="loading">Yuklanmoqda...</div></div></div>
+
+        <div class="section-title">
+          <div>
+            <h2>Foydalanuvchilar</h2>
+            <p>Telegram ID yoki username orqali qidirish</p>
+          </div>
+        </div>
+
+        <div class="search-row">
+
+          <input
+            id="userSearch"
+            type="search"
+            placeholder="Telegram ID yoki username..."
+            autocomplete="off"
+          >
+
+          <button class="primary-btn" id="userSearchBtn">
+            Qidirish
+          </button>
+
+        </div>
+
+        <div class="panel">
+
+          <div id="usersList" class="table-wrap">
+            <div class="loading">
+              Foydalanuvchilar yuklanmoqda...
+            </div>
+          </div>
+
+        </div>
+
       </section>
 
+      <!-- OTHER SECTIONS -->
       <section id="simplePage" class="page">
-        <div class="section-title"><div><h2 id="simpleTitle">Bo‘lim</h2><p id="simpleDescription">Bu bo‘lim keyingi bosqichda ishga tushiriladi.</p></div></div>
-        <div class="panel coming"><span>✦</span><h3 id="comingTitle">Tayyorlanmoqda</h3><p>Bu bo‘limning funksiyalarini keyingi bosqichda ulaymiz. Hozircha mavjud buyurtmalar va foydalanuvchilar boshqaruvi ishlaydi.</p></div>
+
+        <div class="section-title">
+
+          <div>
+            <h2 id="simpleTitle">Bo‘lim</h2>
+            <p id="simpleDescription">
+              Bu bo‘lim keyingi bosqichda ishga tushiriladi.
+            </p>
+          </div>
+
+        </div>
+
+        <div class="panel coming">
+
+          <span>✦</span>
+
+          <h3 id="comingTitle">
+            Tayyorlanmoqda
+          </h3>
+
+          <p>
+            Bu bo‘limning funksiyalarini keyingi bosqichda ulaymiz.
+            Hozircha mavjud buyurtmalar va foydalanuvchilar
+            boshqaruvi ishlaydi.
+          </p>
+
+        </div>
+
       </section>
+
+      <!-- NOTIFICATION -->
       <div class="toast" id="toast"></div>
-      <footer>© 2026 NEXAR STARS MARKET <span id="systemStatus">Xavfsiz admin sessiyasi</span></footer>
+
+      <!-- FOOTER -->
+      <footer>
+        <span>© 2026 NEXAR STARS MARKET</span>
+        <span id="systemStatus">Xavfsiz admin sessiyasi</span>
+      </footer>
+
     </main>
+
   </div>
-  <script src="admin.js?v=1"></script>
+
+  <script src="admin.js?v=2"></script>
+
 </body>
 </html>
