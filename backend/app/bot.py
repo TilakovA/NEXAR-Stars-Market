@@ -1,3 +1,4 @@
+
 import asyncio
 import logging
 
@@ -5,13 +6,14 @@ from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import (
     Message,
+    CallbackQuery,
     InlineKeyboardMarkup,
     InlineKeyboardButton,
     WebAppInfo,
     BotCommand,
     BotCommandScopeAllPrivateChats,
 )
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 
 from .config import get_settings
 from .database import SessionLocal, init_db
@@ -24,6 +26,14 @@ settings = get_settings()
 
 bot = Bot(token=settings.bot_token)
 dp = Dispatcher()
+
+
+# ==========================================
+# ADMIN TEKSHIRUVI
+# ==========================================
+
+def is_admin(user_id: int) -> bool:
+    return user_id in settings.admins
 
 
 # ==========================================
@@ -40,12 +50,19 @@ async def setup_commands():
             command="help",
             description="Yordam va foydalanish qo‘llanmasi",
         ),
+        BotCommand(
+            command="balance",
+            description="Balansni ko‘rish",
+        ),
+        BotCommand(
+            command="admin",
+            description="Admin panel",
+        ),
     ]
 
     await bot.set_my_commands(
         commands=commands,
         scope=BotCommandScopeAllPrivateChats(),
-        language_code="",
     )
 
     logging.info("Bot komandalar menyusi yangilandi.")
@@ -67,6 +84,105 @@ def market_keyboard():
                 )
             ]
         ]
+    )
+
+
+# ==========================================
+# ADMIN MENYUSI
+# ==========================================
+
+def admin_keyboard():
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="📊 Statistika",
+                    callback_data="admin:stats",
+                ),
+                InlineKeyboardButton(
+                    text="📦 Buyurtmalar",
+                    callback_data="admin:orders",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text="👥 Foydalanuvchilar",
+                    callback_data="admin:users",
+                ),
+                InlineKeyboardButton(
+                    text="⏳ Kutilayotganlar",
+                    callback_data="admin:pending",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text="❌ Test buyurtmalarini rad etish",
+                    callback_data="admin:reject_test",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🔄 Yangilash",
+                    callback_data="admin:refresh",
+                )
+            ],
+        ]
+    )
+
+
+# ==========================================
+# ADMIN PANEL MATNI
+# ==========================================
+
+async def admin_dashboard():
+    async with SessionLocal() as session:
+        users_count = (
+            await session.execute(
+                select(func.count(User.id))
+            )
+        ).scalar_one()
+
+        orders_count = (
+            await session.execute(
+                select(func.count(Order.id))
+            )
+        ).scalar_one()
+
+        pending_count = (
+            await session.execute(
+                select(func.count(Order.id)).where(
+                    Order.status.in_([
+                        "pending",
+                        "pending_payment",
+                    ])
+                )
+            )
+        ).scalar_one()
+
+        completed_count = (
+            await session.execute(
+                select(func.count(Order.id)).where(
+                    Order.status == "completed"
+                )
+            )
+        ).scalar_one()
+
+        cancelled_count = (
+            await session.execute(
+                select(func.count(Order.id)).where(
+                    Order.status == "cancelled"
+                )
+            )
+        ).scalar_one()
+
+    return (
+        "🛠 NEXAR STARS MARKET — ADMIN\n\n"
+        f"👥 Foydalanuvchilar: {users_count}\n"
+        f"📦 Jami buyurtmalar: {orders_count}\n"
+        f"⏳ Kutilayotgan: {pending_count}\n"
+        f"✅ Bajarilgan: {completed_count}\n"
+        f"❌ Bekor qilingan: {cancelled_count}\n\n"
+        "Kerakli bo‘limni tanlang:"
     )
 
 
@@ -118,7 +234,8 @@ async def help_command(message: Message):
         "6. Buyurtma ma’lumotlarini tekshiring.\n\n"
         "📋 ASOSIY BUYRUQLAR\n\n"
         "/start — Botni ishga tushirish\n"
-        "/help — Yordam olish\n\n"
+        "/help — Yordam olish\n"
+        "/balance — Balansni ko‘rish\n\n"
         "⭐ NEXAR Stars Market"
     )
 
@@ -152,7 +269,6 @@ async def balance(message: Message):
         )
 
         user = result.scalar_one_or_none()
-
         amount = user.balance_uzs if user else 0
 
     formatted_amount = f"{amount:,}".replace(",", " ")
@@ -171,26 +287,260 @@ async def admin(message: Message):
     if not message.from_user:
         return
 
-    if message.from_user.id not in settings.admins:
+    if not is_admin(message.from_user.id):
         await message.answer(
             "⛔ Bu buyruq faqat administratorlar uchun."
         )
         return
 
+    await message.answer(
+        await admin_dashboard(),
+        reply_markup=admin_keyboard(),
+    )
+
+
+# ==========================================
+# ADMIN CALLBACK TEKSHIRUVI
+# ==========================================
+
+async def check_admin_callback(
+    callback: CallbackQuery,
+) -> bool:
+    if (
+        not callback.from_user
+        or not is_admin(callback.from_user.id)
+    ):
+        await callback.answer(
+            "⛔ Ruxsat yo‘q.",
+            show_alert=True,
+        )
+        return False
+
+    return True
+
+
+# ==========================================
+# ADMIN STATISTIKA
+# ==========================================
+
+@dp.callback_query(
+    lambda c: c.data == "admin:stats"
+)
+async def admin_stats(callback: CallbackQuery):
+    if not await check_admin_callback(callback):
+        return
+
+    await callback.answer()
+
+    await callback.message.edit_text(
+        await admin_dashboard(),
+        reply_markup=admin_keyboard(),
+    )
+
+
+@dp.callback_query(
+    lambda c: c.data == "admin:refresh"
+)
+async def admin_refresh(callback: CallbackQuery):
+    if not await check_admin_callback(callback):
+        return
+
+    await callback.answer("Yangilandi.")
+
+    await callback.message.edit_text(
+        await admin_dashboard(),
+        reply_markup=admin_keyboard(),
+    )
+
+
+# ==========================================
+# ADMIN BUYURTMALAR RO‘YXATI
+# ==========================================
+
+@dp.callback_query(
+    lambda c: c.data == "admin:orders"
+)
+async def admin_orders(callback: CallbackQuery):
+    if not await check_admin_callback(callback):
+        return
+
     async with SessionLocal() as session:
-        users_count = (
+        result = await session.execute(
+            select(Order)
+            .order_by(Order.created_at.desc())
+            .limit(10)
+        )
+
+        orders = result.scalars().all()
+
+    if not orders:
+        text = "📦 Hozircha buyurtmalar mavjud emas."
+    else:
+        lines = ["📦 SO‘NGGI 10 TA BUYURTMA\n"]
+
+        for order in orders:
+            lines.append(
+                f"🆔 #{order.id}\n"
+                f"📌 Xizmat: {order.product}\n"
+                f"👤 Nishon: {order.target}\n"
+                f"🔢 Miqdor: {order.quantity}\n"
+                f"💰 Summa: {order.amount_uzs:,} so‘m\n"
+                f"📍 Holat: {order.status}\n"
+            )
+
+        text = "\n".join(lines)
+
+    await callback.answer()
+
+    await callback.message.edit_text(
+        text,
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="⬅️ Admin menyusi",
+                        callback_data="admin:refresh",
+                    )
+                ]
+            ]
+        ),
+    )
+
+
+# ==========================================
+# KUTILAYOTGAN BUYURTMALAR
+# ==========================================
+
+@dp.callback_query(
+    lambda c: c.data == "admin:pending"
+)
+async def admin_pending(callback: CallbackQuery):
+    if not await check_admin_callback(callback):
+        return
+
+    async with SessionLocal() as session:
+        result = await session.execute(
+            select(Order)
+            .where(
+                Order.status.in_([
+                    "pending",
+                    "pending_payment",
+                ])
+            )
+            .order_by(Order.created_at.desc())
+            .limit(15)
+        )
+
+        orders = result.scalars().all()
+
+    if not orders:
+        text = "⏳ Kutilayotgan buyurtmalar yo‘q."
+    else:
+        lines = ["⏳ KUTILAYOTGAN BUYURTMALAR\n"]
+
+        for order in orders:
+            lines.append(
+                f"🆔 #{order.id} | {order.product}\n"
+                f"👤 {order.target}\n"
+                f"💰 {order.amount_uzs:,} so‘m\n"
+                f"📍 {order.status}\n"
+            )
+
+        text = "\n".join(lines)
+
+    await callback.answer()
+
+    await callback.message.edit_text(
+        text,
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="⬅️ Admin menyusi",
+                        callback_data="admin:refresh",
+                    )
+                ]
+            ]
+        ),
+    )
+
+
+# ==========================================
+# FOYDALANUVCHILAR STATISTIKASI
+# ==========================================
+
+@dp.callback_query(
+    lambda c: c.data == "admin:users"
+)
+async def admin_users(callback: CallbackQuery):
+    if not await check_admin_callback(callback):
+        return
+
+    async with SessionLocal() as session:
+        result = await session.execute(
+            select(User)
+            .order_by(User.created_at.desc())
+            .limit(10)
+        )
+
+        users = result.scalars().all()
+
+        total = (
             await session.execute(
                 select(func.count(User.id))
             )
         ).scalar_one()
 
-        orders_count = (
-            await session.execute(
-                select(func.count(Order.id))
-            )
-        ).scalar_one()
+    lines = [
+        "👥 FOYDALANUVCHILAR",
+        f"Jami: {total}",
+        "",
+    ]
 
-        pending_count = (
+    for user in users:
+        username = (
+            f"@{user.username}"
+            if user.username
+            else "Username yo‘q"
+        )
+
+        lines.append(
+            f"👤 {user.first_name}\n"
+            f"🆔 {user.telegram_id}\n"
+            f"📱 {username}\n"
+            f"💳 {user.balance_uzs:,} so‘m\n"
+        )
+
+    await callback.answer()
+
+    await callback.message.edit_text(
+        "\n".join(lines),
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="⬅️ Admin menyusi",
+                        callback_data="admin:refresh",
+                    )
+                ]
+            ]
+        ),
+    )
+
+
+# ==========================================
+# TEST BUYURTMALARINI RAD ETISH
+# ==========================================
+
+@dp.callback_query(
+    lambda c: c.data == "admin:reject_test"
+)
+async def reject_test_prompt(callback: CallbackQuery):
+    if not await check_admin_callback(callback):
+        return
+
+    async with SessionLocal() as session:
+        count = (
             await session.execute(
                 select(func.count(Order.id)).where(
                     Order.status.in_([
@@ -201,11 +551,86 @@ async def admin(message: Message):
             )
         ).scalar_one()
 
-    await message.answer(
-        "🛠 NEXAR ADMIN\n\n"
-        f"👤 Foydalanuvchilar: {users_count}\n"
-        f"📦 Buyurtmalar: {orders_count}\n"
-        f"⏳ Kutilayotgan: {pending_count}"
+    await callback.answer()
+
+    if count == 0:
+        await callback.message.edit_text(
+            "✅ Rad etish uchun kutilayotgan "
+            "buyurtmalar yo‘q.",
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [
+                        InlineKeyboardButton(
+                            text="⬅️ Admin menyusi",
+                            callback_data="admin:refresh",
+                        )
+                    ]
+                ]
+            ),
+        )
+        return
+
+    await callback.message.edit_text(
+        "⚠️ BUYURTMALARNI RAD ETISH\n\n"
+        f"⏳ Kutilayotgan buyurtmalar: {count}\n\n"
+        "Tasdiqlasangiz, pending va "
+        "pending_payment holatidagi barcha "
+        "buyurtmalar cancelled holatiga o‘tadi.\n\n"
+        "✅ Bajarilgan buyurtmalar o‘zgarmaydi.\n"
+        "🗑 Buyurtmalar bazadan o‘chirilmaydi.\n\n"
+        "Davom etamizmi?",
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="❌ Ha, rad etish",
+                        callback_data="admin:reject_confirm",
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        text="⬅️ Ortga",
+                        callback_data="admin:refresh",
+                    )
+                ],
+            ]
+        ),
+    )
+
+
+@dp.callback_query(
+    lambda c: c.data == "admin:reject_confirm"
+)
+async def reject_test_confirm(callback: CallbackQuery):
+    if not await check_admin_callback(callback):
+        return
+
+    async with SessionLocal() as session:
+        result = await session.execute(
+            update(Order)
+            .where(
+                Order.status.in_([
+                    "pending",
+                    "pending_payment",
+                ])
+            )
+            .values(status="cancelled")
+        )
+
+        rejected_count = result.rowcount or 0
+
+        await session.commit()
+
+    await callback.answer(
+        f"{rejected_count} ta buyurtma rad etildi.",
+        show_alert=True,
+    )
+
+    await callback.message.edit_text(
+        "✅ BUYURTMALAR RAD ETILDI\n\n"
+        f"❌ Rad etilgan buyurtmalar: {rejected_count}\n\n"
+        "Buyurtmalar bazada saqlanib qoldi.",
+        reply_markup=admin_keyboard(),
     )
 
 
@@ -215,9 +640,7 @@ async def admin(message: Message):
 
 async def main():
     await init_db()
-
     await setup_commands()
-
     await dp.start_polling(bot)
 
 
