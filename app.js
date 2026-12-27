@@ -387,6 +387,7 @@
 
     if (durationSelect) durationSelect.value = "3";
     if (giftInput) giftInput.value = "";
+    [durationSelect, giftInput].forEach(el => el?._nexarPicker?.sync([], false));
 
     resetRecipient();
 
@@ -1202,6 +1203,84 @@
     return true;
   }
 
+
+  function installCatalogPicker(select, placeholder) {
+    if (select._nexarPicker) return select._nexarPicker;
+    const wrap = document.createElement("div");
+    wrap.className = "nexar-picker";
+    select.before(wrap);
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "nexar-picker-trigger";
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    const panel = document.createElement("div");
+    panel.className = "nexar-picker-panel";
+    panel.hidden = true;
+    panel.setAttribute("role", "listbox");
+    wrap.append(trigger, panel);
+    select.classList.add("nexar-native-hidden");
+    let items = [], active = 0;
+    const close = (focus = false) => {
+      panel.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      if (focus) trigger.focus();
+    };
+    const render = () => {
+      trigger.textContent = select.selectedOptions[0]?.textContent || placeholder;
+      panel.replaceChildren();
+      items.forEach((item, index) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "nexar-picker-option";
+        b.setAttribute("role", "option");
+        b.setAttribute("aria-selected", String(select.value === String(item.id)));
+        b.tabIndex = index === active ? 0 : -1;
+        const label = document.createElement("span");
+        label.textContent = item.label;
+        const price = document.createElement("small");
+        price.textContent = Number(item.price).toLocaleString("uz-UZ") + " UZS";
+        const mark = document.createElement("span");
+        mark.className = "nexar-picker-mark";
+        mark.setAttribute("aria-hidden", "true");
+        b.append(label, price, mark);
+        b.onclick = () => {
+          select.value = String(item.id);
+          select.dispatchEvent(new Event("change", {bubbles:true}));
+          close(true);
+        };
+        b.onkeydown = e => {
+          if (e.key === "Escape") { e.preventDefault(); close(true); }
+          if (["ArrowDown","ArrowUp","Home","End"].includes(e.key)) {
+            e.preventDefault();
+            active = e.key === "Home" ? 0 : e.key === "End" ? items.length-1 : (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+            render(); panel.children[active]?.focus();
+          }
+        };
+        panel.append(b);
+      });
+    };
+    trigger.onclick = () => {
+      if (!panel.hidden) { close(); return; }
+      active = Math.max(0, items.findIndex(x => String(x.id) === select.value));
+      render(); panel.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      panel.children[active]?.focus();
+    };
+    trigger.onkeydown = e => { if (e.key === "ArrowDown" && panel.hidden) {e.preventDefault(); trigger.click();} };
+    document.addEventListener("click", e => { if (!wrap.contains(e.target)) close(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) { e.stopPropagation(); close(true); } });
+    select.addEventListener("change", render);
+    const sync = (data, visible) => {
+      items = data; active = 0;
+      wrap.hidden = !visible;
+      if (!visible) close();
+      render();
+    };
+    select._nexarPicker = {sync};
+    return select._nexarPicker;
+  }
+
   function fillCatalog(select, items, placeholder, update) {
     select.replaceChildren();
     select.add(new Option(placeholder, ""));
@@ -1213,6 +1292,7 @@
     select.onchange = update;
     if (items.length) select.selectedIndex = 1;
     update();
+    installCatalogPicker(select, placeholder).sync(items, true);
   }
   function catalogPrice(select) {
     const price = Number(select.selectedOptions[0]?.dataset.price || 0);

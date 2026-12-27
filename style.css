@@ -361,3 +361,19 @@ body.dark .tab-info-row {
   margin-top: 5px;
   font-size: 14px;
 }
+
+
+/* NEXAR custom catalog picker */
+.nexar-native-hidden { display:none !important; }
+.nexar-picker { position:relative; width:100%; margin:0 0 14px; }
+.nexar-picker[hidden], .nexar-picker-panel[hidden] { display:none !important; }
+.nexar-picker-trigger { width:100%; min-height:54px; border:1px solid #263c58; border-radius:14px; background:#101c30; color:#eef5ff; text-align:left; padding:12px 42px 12px 16px; font:inherit; cursor:pointer; position:relative; }
+.nexar-picker-trigger::after { content:""; position:absolute; right:19px; top:20px; width:8px; height:8px; border-right:2px solid #8ba8cb; border-bottom:2px solid #8ba8cb; transform:rotate(45deg); }
+.nexar-picker-trigger[aria-expanded="true"] { border-color:#559cff; }
+.nexar-picker-panel { position:absolute; z-index:30; left:0; right:0; top:calc(100% + 6px); max-height: min(48vh, 300px); overflow:auto; padding:6px; border:1px solid #2b4160; border-radius:16px; background:#101c30; box-shadow:0 16px 35px #0009; overscroll-behavior:contain; }
+.nexar-picker-option { width:100%; display:grid; grid-template-columns:1fr auto 18px; align-items:center; gap:10px; text-align:left; padding:14px 12px; border:1px solid transparent; border-radius:10px; color:#eef5ff; background:transparent; font:inherit; cursor:pointer; }
+.nexar-picker-option small { color:#a9c3e7; white-space:nowrap; }
+.nexar-picker-option[aria-selected="true"] { background:#17355d; border-color:#438dff; }
+.nexar-picker-option:focus-visible { outline:2px solid #75b5ff; outline-offset:-2px; }
+.nexar-picker-mark { width:17px; height:17px; border:1.5px solid #7690af; border-radius:50%; }
+.nexar-picker-option[aria-selected="true"] .nexar-picker-mark { border:5px solid #65a9ff; }
