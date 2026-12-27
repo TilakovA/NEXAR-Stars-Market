@@ -125,9 +125,11 @@ button {
 }
 
 .nav-item span {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
     width: 20px;
-    font-size: 18px;
-    text-align: center;
+    height: 22px;
 }
 
 .nav-item:hover {
@@ -915,8 +917,7 @@ textarea {
     }
 
     .nav-item span {
-        width: auto;
-        font-size: 15px;
+        width: 18px;
     }
 
     .sidebar-bottom {
