@@ -887,7 +887,7 @@ async function loadSecurity() {
             <div><strong>Joriy administrator:</strong> ${escapeHTML(security.current_admin)}</div>
             <div><strong>Avtorizatsiya:</strong> ${escapeHTML(security.authentication)}</div>
             <div><strong>Kirish huquqi:</strong> ${escapeHTML(security.admin_access)}</div>
-            <div><strong>Ruxsat berilgan admin IDlar:</strong> ${(security.authorized_admins || []).map(escapeHTML).join(", ")}</div>
+            <div><strong>Ruxsat berilgan administratorlar soni:</strong> ${escapeHTML(security.authorized_admin_count ?? 0)}</div>
         `;
 
         $("auditList").innerHTML = audit.length ? audit.map(row => `

@@ -32,10 +32,15 @@ from .security import (
     validate_telegram_init_data,
     TelegramAuthError,
 )
+from .rate_limit import RateLimiter
 
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 settings = get_settings()
+
+# Har bir admin uchun so'rov va ommaviy xabar limitlari.
+admin_rate_limit = RateLimiter(120, 60)
+broadcast_rate_limit = RateLimiter(1, 300)
 
 
 async def require_admin(
@@ -56,6 +61,7 @@ async def require_admin(
     if telegram_id not in settings.admins:
         raise HTTPException(status_code=403, detail="Admin panelga kirishga ruxsat yo‘q.")
 
+    admin_rate_limit.check(telegram_id)
     return telegram_id
 
 
@@ -484,6 +490,8 @@ async def send_broadcast(
     admin_id: int = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    broadcast_rate_limit.check(admin_id)
+
     from .bot import bot
 
     if payload.audience == "buyers":
@@ -567,7 +575,7 @@ async def audit_logs(
 async def security_info(admin_id: int = Depends(require_admin)):
     return {
         "current_admin": admin_id,
-        "authorized_admins": sorted(settings.admins),
+        "authorized_admin_count": len(settings.admins),
         "authentication": "Telegram WebApp initData",
         "admin_access": "restricted",
     }
