@@ -20,6 +20,7 @@ let currentUserBlocked = false;
 let allOrders = [];
 let allUsers = [];
 let allPromos = [];
+let allGifts = [];
 let toastTimer = null;
 
 const $ = id => document.getElementById(id);
@@ -29,6 +30,7 @@ const titles = {
     orders: "Buyurtmalar",
     users: "Foydalanuvchilar",
     statistics: "Statistika",
+    catalog: "Katalog",
     notifications: "Xabar yuborish",
     promos: "Promo-kodlar",
     security: "Xavfsizlik",
