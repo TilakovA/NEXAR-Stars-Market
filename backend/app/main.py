@@ -418,17 +418,17 @@ async def catalog():
             {
                 "id": "premium",
                 "title": "Telegram Premium",
-                "available": False,
+                "available": True,
             },
             {
                 "id": "gift",
                 "title": "Telegram Gift",
-                "available": False,
+                "available": True,
             },
             {
                 "id": "boost",
                 "title": "Telegram Boost",
-                "available": False,
+                "available": True,
             },
         ],
     }
