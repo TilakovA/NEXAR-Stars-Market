@@ -298,16 +298,13 @@ async def send_market_welcome(message: Message):
 async def send_subscription_required(message: Message):
     await message.answer(
         "🌟 <b>NEXAR STARS MARKET</b>\n\n"
-        "Marketdan foydalanish uchun quyidagi "
-        "kanallarga obuna bo‘lishingiz kerak. 👇\n\n"
-        "1️⃣ Birinchi kanalga obuna bo‘ling.\n"
-        "2️⃣ Ikkinchi kanalga obuna bo‘ling.\n"
-        "3️⃣ «OBUNANI TEKSHIRISH» tugmasini bosing.\n\n"
-        "✅ Obuna tasdiqlangach, Market ochiladi!",
+        "Botdan foydalanish uchun 2 ta kanalga obuna bo‘ling. 👇\n\n"
+        "1️⃣ 1-Kanalga obuna bo‘ling.\n"
+        "2️⃣ 2-Kanalga obuna bo‘ling.\n\n"
+        "✅ So‘ng obunani tekshiring!",
         reply_markup=subscription_keyboard(),
         parse_mode="HTML",
     )
-
 
 # ==========================================
 # /START
