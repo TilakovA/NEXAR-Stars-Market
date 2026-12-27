@@ -302,7 +302,46 @@
       white-space: normal;
       text-align: center;
     }
-  `;
+
+    .balance-presets {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      margin: 10px 0 12px;
+    }
+
+    .balance-presets[hidden] {
+      display: none !important;
+    }
+
+    .balance-preset {
+      min-height: 43px;
+      border: 1px solid #d8e2f1;
+      border-radius: 12px;
+      background: #fff;
+      color: #203858;
+      font: 600 12px Inter, sans-serif;
+      cursor: pointer;
+    }
+
+    .balance-preset.selected {
+      border-color: #559cff;
+      background: #e7f1ff;
+      color: #174b83;
+      box-shadow: 0 0 0 2px #559cff33;
+    }
+
+    body.dark .balance-preset {
+      background: #172943;
+      color: #eaf2ff;
+      border-color: #405575;
+    }
+
+    body.dark .balance-preset.selected {
+      background: #29476b;
+      border-color: #79b2ff;
+    }
+`;
   document.head.appendChild(serviceStyle);
 
   function closeModal(force = false) {
@@ -362,6 +401,8 @@
       amountInput.hidden = !showAmount;
       amountInput.value = "";
     }
+    const balancePresets = document.getElementById("balancePresets");
+    if (balancePresets) balancePresets.hidden = true;
 
     if (amountLabel) {
       amountLabel.hidden = !showAmount;
@@ -704,9 +745,9 @@
 
       giftInput = document.createElement("select");
       giftInput.id = "giftInput";
-      
-      
-      
+
+
+
       giftInput.maxLength = 80;
       giftInput.hidden = true;
 
@@ -1292,14 +1333,98 @@
   // BALANCE TOP UP
   // ==========================================
 
+  // ==========================================
+  // BALANCE TOP UP
+  // ==========================================
+
+  function prepareBalancePresets() {
+    if (!amountInput || !amountLabel) return null;
+
+    let wrap = document.getElementById("balancePresets");
+
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "balancePresets";
+      wrap.className = "balance-presets";
+      wrap.hidden = true;
+
+      [10000, 25000, 50000, 100000, 200000].forEach((amount) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "balance-preset";
+        button.dataset.amount = String(amount);
+        button.textContent = formatNumber(amount) + " so‘m";
+
+        button.addEventListener("click", () => {
+          amountInput.value = String(amount);
+          wrap.querySelectorAll(".balance-preset").forEach((item) => {
+            item.classList.toggle("selected", item === button);
+          });
+        });
+
+        wrap.appendChild(button);
+      });
+
+      amountLabel.insertAdjacentElement("afterend", wrap);
+
+      amountInput.addEventListener("input", () => {
+        wrap.querySelectorAll(".balance-preset").forEach((item) => {
+          item.classList.toggle(
+            "selected",
+            Number(item.dataset.amount) === Number(amountInput.value)
+          );
+        });
+      });
+    }
+
+    return wrap;
+  }
+
+  function continueBalanceTopUp() {
+    const amount = Number(amountInput?.value);
+
+    if (!Number.isInteger(amount) || amount < 1000 || amount > 1000000000) {
+      showToast("Summani 1 000 so‘mdan 1 milliard so‘mgacha kiriting.");
+      amountInput?.focus();
+      return;
+    }
+
+    setText(
+      "modalDescription",
+      "Tanlangan summa: " + formatMoney(amount) +
+      ". To‘lov tizimi ulanmagani uchun hozircha balansga mablag‘ qo‘shilmadi."
+    );
+
+    showToast("Summa tanlandi. To‘lov tizimi hali ulanmagan.");
+  }
+
   $("topUpButton")?.addEventListener("click", () => {
     openModal({
       title: "Balansni to‘ldirish",
-      description:
-        "To‘lov tizimi hali ulanmagan. To‘lov usuli keyingi bosqichda qo‘shiladi.",
+      description: "Balansingizga qancha mablag‘ qo‘shmoqchisiz?",
       symbol: "+",
-      actionLabel: "Tushunarli"
+      actionLabel: "Davom etish",
+      showAmount: true,
+      onAction: continueBalanceTopUp
     });
+
+    if (amountLabel) {
+      amountLabel.textContent = "To‘ldirish summasi (UZS)";
+      amountLabel.hidden = false;
+    }
+
+    if (amountInput) {
+      amountInput.type = "number";
+      amountInput.min = "1000";
+      amountInput.max = "1000000000";
+      amountInput.step = "1000";
+      amountInput.inputMode = "numeric";
+      amountInput.placeholder = "Masalan: 50 000";
+      amountInput.hidden = false;
+    }
+
+    const presets = prepareBalancePresets();
+    if (presets) presets.hidden = false;
   });
 
   // ==========================================
