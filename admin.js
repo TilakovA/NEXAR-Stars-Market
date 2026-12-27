@@ -952,14 +952,35 @@ $("settingsForm").addEventListener("submit", async event => {
 
 async function loadPage(page) {
     switch (page) {
-        case "dashboard": return loadDashboard();
-        case "orders": return loadOrders();
-        case "users": return loadUsers();
-        case "statistics": return loadStatistics();
-        case "notifications": return loadBroadcastHistory();
-        case "promos": return loadPromos();
-        case "security": return loadSecurity();
-        case "settings": return loadSettings();
+        case "dashboard":
+            return loadDashboard();
+
+        case "orders":
+            return loadOrders();
+
+        case "users":
+            return loadUsers();
+
+        case "statistics":
+            return loadStatistics();
+
+        case "catalog":
+            return loadCatalog();
+
+        case "notifications":
+            return loadBroadcastHistory();
+
+        case "promos":
+            return loadPromos();
+
+        case "security":
+            return loadSecurity();
+
+        case "settings":
+            return loadSettings();
+
+        default:
+            return loadDashboard();
     }
 }
 
