@@ -95,6 +95,23 @@ def admin_keyboard():
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
+                            [
+                InlineKeyboardButton(
+                    text="🛠 Admin panelni ochish",
+                    web_app=WebAppInfo(
+                        url="https://tilakova.github.io/NEXAR-Stars-Market/admin.html"
+                    ),
+                )
+            ],
+                InlineKeyboardButton(
+                    text="🛠 Admin panelni ochish",
+                    web_app=WebAppInfo(
+                        url=settings.webapp_url.rsplit("/", 1)[0]
+                        + "/admin.html"
+                    ),
+                )
+            ],
+            [
                 InlineKeyboardButton(
                     text="📊 Statistika",
                     callback_data="admin:stats",
