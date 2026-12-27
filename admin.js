@@ -1,10 +1,6 @@
 
 "use strict";
 
-/* ==========================================
-   NEXAR STARS — ADMIN PANEL
-========================================== */
-
 const API_BASE = "https://lefdauuovr.apps.bot-hosting.cloud";
 const API = `${API_BASE}/api/admin`;
 
@@ -26,7 +22,7 @@ let allUsers = [];
 let allPromos = [];
 let toastTimer = null;
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 const titles = {
     dashboard: "Boshqaruv paneli",
@@ -39,9 +35,7 @@ const titles = {
     settings: "Sozlamalar"
 };
 
-/* ==========================================
-   HELPERS
-========================================== */
+/* HELPERS */
 
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -59,9 +53,7 @@ function money(value) {
 
 function dateFormat(value) {
     if (!value) return "—";
-
     const date = new Date(value);
-
     if (Number.isNaN(date.getTime())) return "—";
 
     return date.toLocaleString("uz-UZ", {
@@ -77,12 +69,9 @@ function statusName(status) {
     const names = {
         pending: "Kutilmoqda",
         pending_payment: "To‘lov kutilmoqda",
-        processing: "Jarayonda",
         completed: "Yakunlangan",
-        cancelled: "Bekor qilingan",
-        rejected: "Rad etilgan"
+        cancelled: "Bekor qilingan"
     };
-
     return names[status] || status || "Noma’lum";
 }
 
@@ -95,50 +84,44 @@ function showToast(message, type = "success") {
     if (!toast) return;
 
     toast.textContent = message;
-    toast.style.borderColor =
-        type === "error" ? "#ff617870" : "#27c99570";
-
+    toast.style.borderColor = type === "error" ? "#ff617870" : "#27c99570";
     toast.classList.add("show");
 
     clearTimeout(toastTimer);
-
-    toastTimer = setTimeout(() => {
-        toast.classList.remove("show");
-    }, 3500);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 3500);
 }
 
 function setLoading(button, loading, text = "Yuborilmoqda...") {
     if (!button) return;
 
     if (loading) {
-        button.dataset.originalText = button.textContent;
+        if (!button.dataset.originalText) {
+            button.dataset.originalText = button.textContent;
+        }
         button.disabled = true;
         button.textContent = text;
     } else {
         button.disabled = false;
-        button.textContent =
-            button.dataset.originalText || button.textContent;
+        button.textContent = button.dataset.originalText || button.textContent;
+        delete button.dataset.originalText;
     }
 }
 
 async function api(path, options = {}) {
     if (!initData) {
-        throw new Error(
-            "Telegram sessiyasi topilmadi. Bot ichidagi /admin orqali kiring."
-        );
+        throw new Error("Telegram sessiyasi topilmadi. Bot ichidagi /admin orqali kiring.");
     }
 
     const response = await fetch(`${API}${path}`, {
         ...options,
         headers: {
-            "Authorization": `Bearer ${initData}`,
+            Authorization: `Bearer ${initData}`,
             "Content-Type": "application/json",
             ...(options.headers || {})
         }
     });
 
-    let data;
-
+    let data = null;
     try {
         data = await response.json();
     } catch {
@@ -146,11 +129,7 @@ async function api(path, options = {}) {
     }
 
     if (!response.ok) {
-        throw new Error(
-            data?.detail ||
-            data?.message ||
-            `Server xatosi: ${response.status}`
-        );
+        throw new Error(data?.detail || data?.message || `Server xatosi: ${response.status}`);
     }
 
     return data;
@@ -165,82 +144,52 @@ function emptyRow(columns, text = "Ma’lumot topilmadi.") {
     return `<tr><td colspan="${columns}" class="empty-cell">${escapeHTML(text)}</td></tr>`;
 }
 
-/* ==========================================
-   NAVIGATION
-========================================== */
+/* NAVIGATION */
 
 function openPage(page) {
     if (!titles[page]) return;
 
-    document.querySelectorAll(".page").forEach(item => {
-        item.classList.remove("active");
-    });
-
+    document.querySelectorAll(".page").forEach(item => item.classList.remove("active"));
     document.querySelectorAll(".nav-item").forEach(item => {
-        item.classList.toggle(
-            "active",
-            item.dataset.page === page
-        );
+        item.classList.toggle("active", item.dataset.page === page);
     });
 
-    const section = $(`page-${page}`);
-
-    if (section) section.classList.add("active");
-
+    $(`page-${page}`)?.classList.add("active");
     $("pageTitle").textContent = titles[page];
 
     loadPage(page);
 }
 
 document.querySelectorAll(".nav-item").forEach(button => {
-    button.addEventListener("click", () => {
-        openPage(button.dataset.page);
-    });
+    button.addEventListener("click", () => openPage(button.dataset.page));
 });
 
 document.querySelectorAll("[data-go]").forEach(button => {
-    button.addEventListener("click", () => {
-        openPage(button.dataset.go);
-    });
+    button.addEventListener("click", () => openPage(button.dataset.go));
 });
 
-/* ==========================================
-   ADMIN IDENTITY
-========================================== */
+/* ADMIN IDENTITY */
 
 function initializeAdmin() {
     const user = tg?.initDataUnsafe?.user;
+    if (!user) return;
 
-    if (user) {
-        const name = user.first_name || "Administrator";
+    const name = user.first_name || "Administrator";
+    $("adminName").textContent = name;
+    $("welcomeName").textContent = name;
 
-        $("adminName").textContent = name;
-        $("welcomeName").textContent = name;
-
-        const avatar = document.querySelector(".admin-avatar");
-
-        if (avatar) {
-            avatar.textContent = name.charAt(0).toUpperCase();
-        }
-    }
+    const avatar = document.querySelector(".admin-avatar");
+    if (avatar) avatar.textContent = name.charAt(0).toUpperCase();
 }
-
-/* ==========================================
-   CONNECTION STATUS
-========================================== */
 
 function connectionStatus(online, text) {
     const dot = $("systemStatus");
-
     dot.style.background = online ? "#27c995" : "#ff6178";
     dot.style.color = online ? "#27c995" : "#ff6178";
-
     $("connectionText").textContent = text;
 }
 
-/* ==========================================
-   DASHBOARD
-========================================== */
+/* DASHBOARD */
 
 async function loadDashboard() {
     try {
@@ -254,9 +203,7 @@ async function loadDashboard() {
         $("revenueStat").textContent = money(stats.revenue);
 
         connectionStatus(true, "Server ulangan");
-
         await loadRecentOrders();
-
     } catch (error) {
         connectionStatus(false, "Server bilan aloqa yo‘q");
         handleError(error);
@@ -278,27 +225,21 @@ async function loadRecentOrders() {
             <tr>
                 <td>#${escapeHTML(order.id)}</td>
                 <td>${escapeHTML(order.product)}</td>
-                <td>
-                    ${escapeHTML(order.first_name || order.username || order.telegram_id || "—")}
-                </td>
+                <td>${escapeHTML(order.first_name || order.username || order.telegram_id || "—")}</td>
                 <td>${money(order.amount_uzs)}</td>
                 <td>${statusHTML(order.status)}</td>
             </tr>
         `).join("");
-
     } catch (error) {
         body.innerHTML = emptyRow(5, "Buyurtmalarni yuklab bo‘lmadi.");
         handleError(error);
     }
 }
 
-/* ==========================================
-   ORDERS
-========================================== */
+/* ORDERS */
 
 async function loadOrders() {
     const body = $("ordersList");
-
     body.innerHTML = emptyRow(6, "Buyurtmalar yuklanmoqda...");
 
     try {
@@ -316,18 +257,12 @@ function renderOrders() {
 
     const filtered = allOrders.filter(order => {
         const searchable = [
-            order.id,
-            order.target,
-            order.product,
-            order.username,
-            order.telegram_id,
-            order.first_name
+            order.id, order.target, order.product,
+            order.username, order.telegram_id, order.first_name
         ].join(" ").toLowerCase();
 
-        const matchesQuery = !query || searchable.includes(query);
-        const matchesStatus = !filter || order.status === filter;
-
-        return matchesQuery && matchesStatus;
+        return (!query || searchable.includes(query)) &&
+            (!filter || order.status === filter);
     });
 
     if (!filtered.length) {
@@ -336,10 +271,7 @@ function renderOrders() {
     }
 
     $("ordersList").innerHTML = filtered.map(order => {
-        const canUpdate = [
-            "pending",
-            "pending_payment"
-        ].includes(order.status);
+        const canUpdate = ["pending", "pending_payment"].includes(order.status);
 
         return `
             <tr>
@@ -349,23 +281,10 @@ function renderOrders() {
                 <td>${money(order.amount_uzs)}</td>
                 <td>${statusHTML(order.status)}</td>
                 <td>
-                    ${
-                        canUpdate
-                        ? `
-                            <button
-                                class="small-btn success"
-                                data-order-action="completed"
-                                data-id="${Number(order.id)}"
-                            >Yakunlash</button>
-
-                            <button
-                                class="small-btn danger"
-                                data-order-action="cancelled"
-                                data-id="${Number(order.id)}"
-                            >Bekor qilish</button>
-                        `
-                        : "—"
-                    }
+                    ${canUpdate ? `
+                        <button class="small-btn success" data-order-action="completed" data-id="${Number(order.id)}">Yakunlash</button>
+                        <button class="small-btn danger" data-order-action="cancelled" data-id="${Number(order.id)}">Bekor qilish</button>
+                    ` : "—"}
                 </td>
             </tr>
         `;
@@ -374,7 +293,6 @@ function renderOrders() {
 
 $("orderSearch").addEventListener("input", renderOrders);
 $("orderFilter").addEventListener("change", renderOrders);
-
 $("ordersRefreshBtn").addEventListener("click", loadOrders);
 
 $("ordersList").addEventListener("click", async event => {
@@ -384,56 +302,37 @@ $("ordersList").addEventListener("click", async event => {
     const id = Number(button.dataset.id);
     const status = button.dataset.orderAction;
 
-    const confirmation = confirm(
-        `#${id} buyurtma holatini "${statusName(status)}" ga o‘zgartirasizmi?`
-    );
-
-    if (!confirmation) return;
+    if (!confirm(`#${id} buyurtma holatini "${statusName(status)}" ga o‘zgartirasizmi?`)) return;
 
     try {
         button.disabled = true;
-
         await api(`/orders/${id}/status`, {
             method: "PATCH",
-            body: JSON.stringify({
-                status,
-                note: null
-            })
+            body: JSON.stringify({ status, note: null })
         });
 
         showToast("Buyurtma holati yangilandi.");
-
         await loadOrders();
         await loadDashboard();
-
     } catch (error) {
         handleError(error);
         button.disabled = false;
     }
 });
 
-/* ==========================================
-   USERS
-========================================== */
+/* USERS */
 
 async function loadUsers() {
     const body = $("usersList");
-
     body.innerHTML = emptyRow(5, "Foydalanuvchilar yuklanmoqda...");
 
     try {
         const query = $("userSearch").value.trim();
-
-        const params = new URLSearchParams({
-            limit: "100"
-        });
-
+        const params = new URLSearchParams({ limit: "100" });
         if (query) params.set("q", query);
 
         allUsers = await api(`/users?${params}`);
-
         renderUsers();
-
     } catch (error) {
         body.innerHTML = emptyRow(5, "Foydalanuvchilar yuklanmadi.");
         handleError(error);
@@ -448,50 +347,27 @@ function renderUsers() {
 
     $("usersList").innerHTML = allUsers.map(user => `
         <tr>
-            <td>
-                <strong>${escapeHTML(user.first_name || "Foydalanuvchi")}</strong>
-                <br>
-                <small>@${escapeHTML(user.username || "username yo‘q")}</small>
-            </td>
-
+            <td><strong>${escapeHTML(user.first_name || "Foydalanuvchi")}</strong><br><small>@${escapeHTML(user.username || "username yo‘q")}</small></td>
             <td>${escapeHTML(user.telegram_id)}</td>
-
             <td>${money(user.balance_uzs)}</td>
-
-            <td>
-                ${
-                    user.is_blocked
-                    ? '<span class="status blocked">Bloklangan</span>'
-                    : '<span class="status active">Faol</span>'
-                }
-            </td>
-
-            <td>
-                <button
-                    class="small-btn"
-                    data-user-id="${Number(user.id)}"
-                >Batafsil</button>
-            </td>
+            <td>${user.is_blocked ? '<span class="status blocked">Bloklangan</span>' : '<span class="status active">Faol</span>'}</td>
+            <td><button class="small-btn" data-user-id="${Number(user.id)}">Batafsil</button></td>
         </tr>
     `).join("");
 }
 
 $("userSearchBtn").addEventListener("click", loadUsers);
-
 $("userSearch").addEventListener("keydown", event => {
     if (event.key === "Enter") loadUsers();
 });
 
 $("usersList").addEventListener("click", event => {
     const button = event.target.closest("[data-user-id]");
-    if (!button) return;
-
-    openUser(Number(button.dataset.userId));
+    if (button) openUser(Number(button.dataset.userId));
 });
 
 async function openUser(id) {
     currentUserId = id;
-
     $("userModal").classList.add("show");
     $("userDetails").textContent = "Ma’lumot yuklanmoqda...";
 
@@ -503,69 +379,24 @@ async function openUser(id) {
 
         $("userDetails").innerHTML = `
             <div class="statistics-list">
-                <div class="statistics-row">
-                    <span>Ism</span>
-                    <strong>${escapeHTML(user.first_name || "—")}</strong>
-                </div>
-
-                <div class="statistics-row">
-                    <span>Telegram ID</span>
-                    <strong>${escapeHTML(user.telegram_id)}</strong>
-                </div>
-
-                <div class="statistics-row">
-                    <span>Username</span>
-                    <strong>@${escapeHTML(user.username || "—")}</strong>
-                </div>
-
-                <div class="statistics-row">
-                    <span>Balans</span>
-                    <strong>${money(user.balance_uzs)}</strong>
-                </div>
-
-                <div class="statistics-row">
-                    <span>Ro‘yxatdan o‘tgan</span>
-                    <strong>${dateFormat(user.created_at)}</strong>
-                </div>
-
-                <div class="statistics-row">
-                    <span>Holat</span>
-                    <strong>
-                        ${currentUserBlocked ? "Bloklangan" : "Faol"}
-                    </strong>
-                </div>
+                <div class="statistics-row"><span>Ism</span><strong>${escapeHTML(user.first_name || "—")}</strong></div>
+                <div class="statistics-row"><span>Telegram ID</span><strong>${escapeHTML(user.telegram_id)}</strong></div>
+                <div class="statistics-row"><span>Username</span><strong>@${escapeHTML(user.username || "—")}</strong></div>
+                <div class="statistics-row"><span>Balans</span><strong>${money(user.balance_uzs)}</strong></div>
+                <div class="statistics-row"><span>Ro‘yxatdan o‘tgan</span><strong>${dateFormat(user.created_at)}</strong></div>
+                <div class="statistics-row"><span>Holat</span><strong>${currentUserBlocked ? "Bloklangan" : "Faol"}</strong></div>
             </div>
-
             <h3 style="margin-top:22px">Buyurtmalar tarixi</h3>
-
-            ${
-                data.orders?.length
-                ? data.orders.map(order => `
-                    <div class="statistics-row">
-                        <div>
-                            <strong>#${escapeHTML(order.id)} — ${escapeHTML(order.product)}</strong>
-                            <br>
-                            <small>${dateFormat(order.created_at)}</small>
-                        </div>
-                        <div>
-                            ${money(order.amount_uzs)}
-                            <br>
-                            ${statusHTML(order.status)}
-                        </div>
-                    </div>
-                `).join("")
-                : '<p>Buyurtmalar mavjud emas.</p>'
-            }
+            ${data.orders?.length ? data.orders.map(order => `
+                <div class="statistics-row">
+                    <div><strong>#${escapeHTML(order.id)} — ${escapeHTML(order.product)}</strong><br><small>${dateFormat(order.created_at)}</small></div>
+                    <div>${money(order.amount_uzs)}<br>${statusHTML(order.status)}</div>
+                </div>
+            `).join("") : "<p>Buyurtmalar mavjud emas.</p>"}
         `;
 
-        $("blockUserBtn").textContent = currentUserBlocked
-            ? "Blokdan chiqarish"
-            : "Foydalanuvchini bloklash";
-
-        $("blockUserBtn").className = currentUserBlocked
-            ? "primary-btn full-btn"
-            : "danger-btn full-btn";
-
+        $("blockUserBtn").textContent = currentUserBlocked ? "Blokdan chiqarish" : "Foydalanuvchini bloklash";
+        $("blockUserBtn").className = currentUserBlocked ? "primary-btn full-btn" : "danger-btn full-btn";
     } catch (error) {
         $("userDetails").textContent = "Profilni yuklab bo‘lmadi.";
         handleError(error);
@@ -578,16 +409,11 @@ function closeUserModal() {
 }
 
 $("closeUserModal").addEventListener("click", closeUserModal);
-
 $("userModal").addEventListener("click", event => {
-    if (event.target === $("userModal")) {
-        closeUserModal();
-    }
+    if (event.target === $("userModal")) closeUserModal();
 });
 
-/* ==========================================
-   BALANCE MANAGEMENT
-========================================== */
+/* BALANCE */
 
 $("saveBalanceBtn").addEventListener("click", async () => {
     if (!currentUserId) return;
@@ -603,7 +429,6 @@ $("saveBalanceBtn").addEventListener("click", async () => {
 
     try {
         setLoading(button, true);
-
         await api(`/users/${currentUserId}/balance`, {
             method: "PATCH",
             body: JSON.stringify({
@@ -614,12 +439,9 @@ $("saveBalanceBtn").addEventListener("click", async () => {
         });
 
         $("balanceAmount").value = "";
-
         showToast("Foydalanuvchi balansi yangilandi.");
-
         await openUser(currentUserId);
         await loadUsers();
-
     } catch (error) {
         handleError(error);
     } finally {
@@ -627,22 +449,13 @@ $("saveBalanceBtn").addEventListener("click", async () => {
     }
 });
 
-/* ==========================================
-   BLOCK / UNBLOCK
-========================================== */
+/* BLOCK / UNBLOCK */
 
 $("blockUserBtn").addEventListener("click", async () => {
     if (!currentUserId) return;
 
     const blocked = !currentUserBlocked;
-
-    const confirmation = confirm(
-        blocked
-            ? "Foydalanuvchini bloklashni tasdiqlaysizmi?"
-            : "Foydalanuvchini blokdan chiqarasizmi?"
-    );
-
-    if (!confirmation) return;
+    if (!confirm(blocked ? "Foydalanuvchini bloklashni tasdiqlaysizmi?" : "Foydalanuvchini blokdan chiqarasizmi?")) return;
 
     try {
         await api(`/users/${currentUserId}/block`, {
@@ -653,23 +466,15 @@ $("blockUserBtn").addEventListener("click", async () => {
             })
         });
 
-        showToast(
-            blocked
-                ? "Foydalanuvchi bloklandi."
-                : "Foydalanuvchi blokdan chiqarildi."
-        );
-
+        showToast(blocked ? "Foydalanuvchi bloklandi." : "Foydalanuvchi blokdan chiqarildi.");
         await openUser(currentUserId);
         await loadUsers();
-
     } catch (error) {
         handleError(error);
     }
 });
 
-/* ==========================================
-   STATISTICS
-========================================== */
+/* STATISTICS */
 
 async function loadStatistics() {
     try {
@@ -680,36 +485,22 @@ async function loadStatistics() {
 
         $("todayRevenue").textContent = money(stats.daily?.revenue);
         $("totalRevenue").textContent = money(dashboard.stats?.revenue);
-        $("statisticsOrders").textContent =
-            Number(dashboard.stats?.orders || 0).toLocaleString("uz-UZ");
-        $("statisticsUsers").textContent =
-            Number(dashboard.stats?.users || 0).toLocaleString("uz-UZ");
+        $("statisticsOrders").textContent = Number(dashboard.stats?.orders || 0).toLocaleString("uz-UZ");
+        $("statisticsUsers").textContent = Number(dashboard.stats?.users || 0).toLocaleString("uz-UZ");
 
         const days = stats.last_7_days || [];
 
         if (!days.length) {
             $("dailyStatistics").textContent = "Statistika mavjud emas.";
         } else {
-            const maxRevenue = Math.max(
-                1,
-                ...days.map(day => Number(day.revenue || 0))
-            );
+            const maxRevenue = Math.max(1, ...days.map(day => Number(day.revenue || 0)));
 
             $("dailyStatistics").innerHTML = days.map(day => {
-                const percent = Math.max(
-                    1,
-                    Number(day.revenue || 0) / maxRevenue * 100
-                );
-
+                const percent = Math.max(1, Number(day.revenue || 0) / maxRevenue * 100);
                 return `
                     <div>
-                        <div class="statistics-row">
-                            <span>${escapeHTML(day.date)}</span>
-                            <strong>${money(day.revenue)}</strong>
-                        </div>
-                        <div class="statistics-bar">
-                            <span style="width:${percent}%"></span>
-                        </div>
+                        <div class="statistics-row"><span>${escapeHTML(day.date)}</span><strong>${money(day.revenue)}</strong></div>
+                        <div class="statistics-bar"><span style="width:${percent}%"></span></div>
                         <small>${Number(day.orders || 0)} ta buyurtma</small>
                     </div>
                 `;
@@ -717,20 +508,12 @@ async function loadStatistics() {
         }
 
         const products = stats.products || [];
-
-        $("productStatistics").innerHTML = products.length
-            ? products.map(item => `
-                <div class="statistics-row">
-                    <span>${escapeHTML(item.product)}</span>
-                    <div style="text-align:right">
-                        <strong>${Number(item.orders || 0)} ta</strong>
-                        <br>
-                        <small>${money(item.revenue)}</small>
-                    </div>
-                </div>
-            `).join("")
-            : "Hozircha yakunlangan buyurtmalar mavjud emas.";
-
+        $("productStatistics").innerHTML = products.length ? products.map(item => `
+            <div class="statistics-row">
+                <span>${escapeHTML(item.product)}</span>
+                <div style="text-align:right"><strong>${Number(item.orders || 0)} ta</strong><br><small>${money(item.revenue)}</small></div>
+            </div>
+        `).join("") : "Hozircha yakunlangan buyurtmalar mavjud emas.";
     } catch (error) {
         handleError(error);
     }
@@ -738,9 +521,7 @@ async function loadStatistics() {
 
 $("statisticsRefreshBtn").addEventListener("click", loadStatistics);
 
-/* ==========================================
-   BROADCAST
-========================================== */
+/* BROADCAST */
 
 $("broadcastForm").addEventListener("submit", async event => {
     event.preventDefault();
@@ -754,29 +535,18 @@ $("broadcastForm").addEventListener("submit", async event => {
         return;
     }
 
-    if (!confirm("Ushbu xabarni yuborishni tasdiqlaysizmi?")) {
-        return;
-    }
+    if (!confirm("Ushbu xabarni yuborishni tasdiqlaysizmi?")) return;
 
     try {
         setLoading(button, true);
-
         const result = await api("/broadcast", {
             method: "POST",
-            body: JSON.stringify({
-                message,
-                audience
-            })
+            body: JSON.stringify({ message, audience })
         });
 
-        showToast(
-            `Yuborildi: ${result.sent}. Xatolik: ${result.failed}.`
-        );
-
+        showToast(`Yuborildi: ${result.sent}. Xatolik: ${result.failed}.`);
         $("broadcastMessage").value = "";
-
         await loadBroadcastHistory();
-
     } catch (error) {
         handleError(error);
     } finally {
@@ -788,27 +558,22 @@ async function loadBroadcastHistory() {
     try {
         const rows = await api("/broadcasts");
 
-        $("broadcastHistory").innerHTML = rows.length
-            ? rows.map(row => `
-                <tr>
-                    <td>${dateFormat(row.created_at)}</td>
-                    <td>${row.audience === "buyers" ? "Xaridorlar" : "Barchasi"}</td>
-                    <td>${Number(row.total)}</td>
-                    <td>${Number(row.sent)}</td>
-                    <td>${Number(row.failed)}</td>
-                </tr>
-            `).join("")
-            : emptyRow(5);
-
+        $("broadcastHistory").innerHTML = rows.length ? rows.map(row => `
+            <tr>
+                <td>${dateFormat(row.created_at)}</td>
+                <td>${row.audience === "buyers" ? "Xaridorlar" : "Barchasi"}</td>
+                <td>${Number(row.total)}</td>
+                <td>${Number(row.sent)}</td>
+                <td>${Number(row.failed)}</td>
+            </tr>
+        `).join("") : emptyRow(5);
     } catch (error) {
         $("broadcastHistory").innerHTML = emptyRow(5, "Tarix yuklanmadi.");
         handleError(error);
     }
 }
 
-/* ==========================================
-   PROMO CODES
-========================================== */
+/* PROMO CODES */
 
 async function loadPromos() {
     try {
@@ -831,19 +596,11 @@ function renderPromos() {
             <td><strong>${escapeHTML(promo.code)}</strong></td>
             <td>${Number(promo.discount_percent)}%</td>
             <td>${Number(promo.used_count)} / ${Number(promo.max_uses)}</td>
+            <td>${promo.is_active ? '<span class="status active">Faol</span>' : '<span class="status blocked">O‘chirilgan</span>'}</td>
             <td>
-                ${
-                    promo.is_active
-                    ? '<span class="status active">Faol</span>'
-                    : '<span class="status blocked">O‘chirilgan</span>'
-                }
-            </td>
-            <td>
-                <button
-                    class="small-btn ${promo.is_active ? "danger" : "success"}"
+                <button class="small-btn ${promo.is_active ? "danger" : "success"}"
                     data-promo-id="${Number(promo.id)}"
-                    data-promo-active="${promo.is_active ? "false" : "true"}"
-                >
+                    data-promo-active="${promo.is_active ? "false" : "true"}">
                     ${promo.is_active ? "O‘chirish" : "Faollashtirish"}
                 </button>
             </td>
@@ -875,26 +632,19 @@ $("promoForm").addEventListener("submit", async event => {
     }
 
     try {
-        const payload = {
-            code,
-            discount_percent: discount,
-            max_uses: maxUses,
-            expires_at: expires
-                ? new Date(expires).toISOString()
-                : null
-        };
-
         await api("/promos", {
             method: "POST",
-            body: JSON.stringify(payload)
+            body: JSON.stringify({
+                code,
+                discount_percent: discount,
+                max_uses: maxUses,
+                expires_at: expires ? new Date(expires).toISOString() : null
+            })
         });
 
         showToast("Promo-kod yaratildi.");
-
         $("promoForm").reset();
-
         await loadPromos();
-
     } catch (error) {
         handleError(error);
     }
@@ -915,15 +665,12 @@ $("promosList").addEventListener("click", async event => {
 
         showToast("Promo-kod holati yangilandi.");
         await loadPromos();
-
     } catch (error) {
         handleError(error);
     }
 });
 
-/* ==========================================
-   SECURITY
-========================================== */
+/* SECURITY */
 
 async function loadSecurity() {
     try {
@@ -933,39 +680,21 @@ async function loadSecurity() {
         ]);
 
         $("securityInfo").innerHTML = `
-            <div>
-                <strong>Joriy administrator:</strong>
-                ${escapeHTML(security.current_admin)}
-            </div>
-
-            <div>
-                <strong>Avtorizatsiya:</strong>
-                ${escapeHTML(security.authentication)}
-            </div>
-
-            <div>
-                <strong>Kirish huquqi:</strong>
-                ${escapeHTML(security.admin_access)}
-            </div>
-
-            <div>
-                <strong>Ruxsat berilgan admin IDlar:</strong>
-                ${security.authorized_admins.map(escapeHTML).join(", ")}
-            </div>
+            <div><strong>Joriy administrator:</strong> ${escapeHTML(security.current_admin)}</div>
+            <div><strong>Avtorizatsiya:</strong> ${escapeHTML(security.authentication)}</div>
+            <div><strong>Kirish huquqi:</strong> ${escapeHTML(security.admin_access)}</div>
+            <div><strong>Ruxsat berilgan admin IDlar:</strong> ${(security.authorized_admins || []).map(escapeHTML).join(", ")}</div>
         `;
 
-        $("auditList").innerHTML = audit.length
-            ? audit.map(row => `
-                <tr>
-                    <td>${escapeHTML(row.admin_id)}</td>
-                    <td>${escapeHTML(row.action)}</td>
-                    <td>${escapeHTML(row.entity)}</td>
-                    <td>${escapeHTML(row.details || "—")}</td>
-                    <td>${dateFormat(row.created_at)}</td>
-                </tr>
-            `).join("")
-            : emptyRow(5);
-
+        $("auditList").innerHTML = audit.length ? audit.map(row => `
+            <tr>
+                <td>${escapeHTML(row.admin_id)}</td>
+                <td>${escapeHTML(row.action)}</td>
+                <td>${escapeHTML(row.entity)}</td>
+                <td>${escapeHTML(row.details || "—")}</td>
+                <td>${dateFormat(row.created_at)}</td>
+            </tr>
+        `).join("") : emptyRow(5);
     } catch (error) {
         $("securityInfo").textContent = "Xavfsizlik ma’lumotlari yuklanmadi.";
         $("auditList").innerHTML = emptyRow(5);
@@ -973,9 +702,7 @@ async function loadSecurity() {
     }
 }
 
-/* ==========================================
-   SETTINGS
-========================================== */
+/* SETTINGS */
 
 async function loadSettings() {
     try {
@@ -989,7 +716,6 @@ async function loadSettings() {
         $("settingPanelTitle").value = values.panel_title || "";
         $("settingSupport").value = values.support_username || "";
         $("settingMaintenance").value = values.maintenance_notice || "";
-
     } catch (error) {
         handleError(error);
     }
@@ -1013,77 +739,41 @@ $("settingsForm").addEventListener("submit", async event => {
         }
 
         showToast("Sozlamalar saqlandi.");
-
     } catch (error) {
         handleError(error);
     }
 });
 
-/* ==========================================
-   PAGE LOADER
-========================================== */
+/* PAGE LOADER */
 
 async function loadPage(page) {
     switch (page) {
-        case "dashboard":
-            await loadDashboard();
-            break;
-
-        case "orders":
-            await loadOrders();
-            break;
-
-        case "users":
-            await loadUsers();
-            break;
-
-        case "statistics":
-            await loadStatistics();
-            break;
-
-        case "notifications":
-            await loadBroadcastHistory();
-            break;
-
-        case "promos":
-            await loadPromos();
-            break;
-
-        case "security":
-            await loadSecurity();
-            break;
-
-        case "settings":
-            await loadSettings();
-            break;
+        case "dashboard": return loadDashboard();
+        case "orders": return loadOrders();
+        case "users": return loadUsers();
+        case "statistics": return loadStatistics();
+        case "notifications": return loadBroadcastHistory();
+        case "promos": return loadPromos();
+        case "security": return loadSecurity();
+        case "settings": return loadSettings();
     }
 }
 
-/* ==========================================
-   REFRESH
-========================================== */
+/* REFRESH */
 
 $("refreshBtn").addEventListener("click", () => {
-    const activePage =
-        document.querySelector(".page.active")?.id?.replace("page-", "")
-        || "dashboard";
-
-    loadPage(activePage);
+    const page = document.querySelector(".page.active")?.id?.replace("page-", "") || "dashboard";
+    loadPage(page);
 });
 
-/* ==========================================
-   START
-========================================== */
+/* START */
 
 async function startAdmin() {
     initializeAdmin();
 
     if (!initData) {
         connectionStatus(false, "Telegram orqali kiring");
-        showToast(
-            "Admin panelni bot ichidagi /admin buyrug‘i orqali oching.",
-            "error"
-        );
+        showToast("Admin panelni bot ichidagi /admin buyrug‘i orqali oching.", "error");
         return;
     }
 
