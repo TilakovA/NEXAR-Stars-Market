@@ -377,3 +377,18 @@ body.dark .tab-info-row {
 .nexar-picker-option:focus-visible { outline:2px solid #75b5ff; outline-offset:-2px; }
 .nexar-picker-mark { width:17px; height:17px; border:1.5px solid #7690af; border-radius:50%; }
 .nexar-picker-option[aria-selected="true"] .nexar-picker-mark { border:5px solid #65a9ff; }
+
+
+/* NEXAR picker: mobile touch scrolling fix */
+.nexar-picker-panel {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+  overscroll-behavior-y: contain;
+  pointer-events: auto;
+  max-height: min(48vh, 300px);
+}
+.nexar-picker-option {
+  touch-action: pan-y !important;
+}
