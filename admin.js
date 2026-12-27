@@ -1,504 +1,1093 @@
 
-(() => {
-  "use strict";
+"use strict";
 
-  const API = "https://lefdauuovr.apps.bot-hosting.cloud";
-  const tg = window.Telegram?.WebApp;
+/* ==========================================
+   NEXAR STARS — ADMIN PANEL
+========================================== */
 
-  const $ = (id) => document.getElementById(id);
+const API_BASE = "https://lefdauuovr.apps.bot-hosting.cloud";
+const API = `${API_BASE}/api/admin`;
 
-  const state = {
-    page: "dashboard",
-    orders: [],
-    users: []
-  };
+const tg = window.Telegram?.WebApp;
 
-  // TELEGRAM WEB APP
-  if (tg) {
-    try {
-      tg.ready();
-      tg.expand();
-      tg.setHeaderColor("#08091b");
-      tg.setBackgroundColor("#08091b");
-    } catch (_) {}
-  }
+if (tg) {
+    tg.ready();
+    tg.expand();
+    tg.setHeaderColor?.("#080d1b");
+    tg.setBackgroundColor?.("#080d1b");
+}
 
-  // TOAST
-  function toast(message) {
-    const el = $("toast");
-    if (!el) return;
+const initData = tg?.initData || "";
 
-    el.textContent = message;
-    el.classList.add("show");
+let currentUserId = null;
+let currentUserBlocked = false;
+let allOrders = [];
+let allUsers = [];
+let allPromos = [];
+let toastTimer = null;
 
-    clearTimeout(toast.timer);
+const $ = (id) => document.getElementById(id);
 
-    toast.timer = setTimeout(() => {
-      el.classList.remove("show");
-    }, 2800);
-  }
+const titles = {
+    dashboard: "Boshqaruv paneli",
+    orders: "Buyurtmalar",
+    users: "Foydalanuvchilar",
+    statistics: "Statistika",
+    notifications: "Xabar yuborish",
+    promos: "Promo-kodlar",
+    security: "Xavfsizlik",
+    settings: "Sozlamalar"
+};
 
-  // HTML SECURITY
-  function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
+/* ==========================================
+   HELPERS
+========================================== */
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
     })[char]);
-  }
+}
 
-  // MONEY FORMAT
-  function money(value) {
-    return new Intl.NumberFormat("uz-UZ").format(
-      Number(value) || 0
-    ) + " so‘m";
-  }
+function money(value) {
+    return Number(value || 0).toLocaleString("uz-UZ") + " so‘m";
+}
 
-  // API REQUEST
-  async function request(path, options = {}) {
-    const initData = tg?.initData;
+function dateFormat(value) {
+    if (!value) return "—";
 
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "—";
+
+    return date.toLocaleString("uz-UZ", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+}
+
+function statusName(status) {
+    const names = {
+        pending: "Kutilmoqda",
+        pending_payment: "To‘lov kutilmoqda",
+        processing: "Jarayonda",
+        completed: "Yakunlangan",
+        cancelled: "Bekor qilingan",
+        rejected: "Rad etilgan"
+    };
+
+    return names[status] || status || "Noma’lum";
+}
+
+function statusHTML(status) {
+    return `<span class="status ${escapeHTML(status)}">${escapeHTML(statusName(status))}</span>`;
+}
+
+function showToast(message, type = "success") {
+    const toast = $("toast");
+    if (!toast) return;
+
+    toast.textContent = message;
+    toast.style.borderColor =
+        type === "error" ? "#ff617870" : "#27c99570";
+
+    toast.classList.add("show");
+
+    clearTimeout(toastTimer);
+
+    toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+    }, 3500);
+}
+
+function setLoading(button, loading, text = "Yuborilmoqda...") {
+    if (!button) return;
+
+    if (loading) {
+        button.dataset.originalText = button.textContent;
+        button.disabled = true;
+        button.textContent = text;
+    } else {
+        button.disabled = false;
+        button.textContent =
+            button.dataset.originalText || button.textContent;
+    }
+}
+
+async function api(path, options = {}) {
     if (!initData) {
-      throw new Error(
-        "Admin panelni Telegram bot ichidan oching."
-      );
+        throw new Error(
+            "Telegram sessiyasi topilmadi. Bot ichidagi /admin orqali kiring."
+        );
     }
 
-    const response = await fetch(API + path, {
-      ...options,
-
-      headers: {
-        Authorization: "Bearer " + initData,
-
-        ...(options.body
-          ? { "Content-Type": "application/json" }
-          : {}),
-
-        ...(options.headers || {})
-      }
+    const response = await fetch(`${API}${path}`, {
+        ...options,
+        headers: {
+            "Authorization": `Bearer ${initData}`,
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
     });
 
-    let data = {};
+    let data;
 
     try {
-      data = await response.json();
-    } catch (_) {}
+        data = await response.json();
+    } catch {
+        data = null;
+    }
 
     if (!response.ok) {
-      throw new Error(
-        data.detail || "Server bilan bog‘lanishda xatolik."
-      );
+        throw new Error(
+            data?.detail ||
+            data?.message ||
+            `Server xatosi: ${response.status}`
+        );
     }
 
     return data;
-  }
+}
 
-  // ORDER STATUS
-  function statusLabel(status) {
-    return ({
-      pending: "Kutilmoqda",
-      pending_payment: "To‘lov kutilmoqda",
-      completed: "Bajarilgan",
-      cancelled: "Bekor qilingan"
-    })[status] || status;
-  }
+function handleError(error) {
+    console.error("NEXAR ADMIN:", error);
+    showToast(error.message || "Noma’lum xatolik yuz berdi.", "error");
+}
 
-  // ORDER TABLE
-  function orderRows(rows) {
-    if (!Array.isArray(rows) || !rows.length) {
-      return '<div class="empty">Buyurtmalar topilmadi.</div>';
-    }
+function emptyRow(columns, text = "Ma’lumot topilmadi.") {
+    return `<tr><td colspan="${columns}" class="empty-cell">${escapeHTML(text)}</td></tr>`;
+}
 
-    return `
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Xizmat</th>
-            <th>Foydalanuvchi</th>
-            <th>Summa</th>
-            <th>Holat</th>
-            <th>Amal</th>
-          </tr>
-        </thead>
+/* ==========================================
+   NAVIGATION
+========================================== */
 
-        <tbody>
-          ${rows.map(order => {
-            const id = escapeHTML(order.id);
-            const status = escapeHTML(order.status);
+function openPage(page) {
+    if (!titles[page]) return;
 
-            const canChange =
-              order.status !== "completed" &&
-              order.status !== "cancelled";
-
-            return `
-              <tr>
-                <td>#${id}</td>
-
-                <td>${escapeHTML(order.product)}</td>
-
-                <td>${escapeHTML(order.target)}</td>
-
-                <td>${money(order.amount_uzs)}</td>
-
-                <td>
-                  <span class="status ${status}">
-                    ${escapeHTML(statusLabel(order.status))}
-                  </span>
-                </td>
-
-                <td>
-                  ${
-                    canChange
-                      ? `
-                        <button
-                          class="text-btn"
-                          data-complete="${id}"
-                        >
-                          Bajarildi
-                        </button>
-
-                        <button
-                          class="text-btn"
-                          data-cancel="${id}"
-                        >
-                          Rad etish
-                        </button>
-                      `
-                      : "—"
-                  }
-                </td>
-              </tr>
-            `;
-          }).join("")}
-        </tbody>
-      </table>
-    `;
-  }
-
-  // DASHBOARD
-  async function loadDashboard() {
-    $("refreshBtn").disabled = true;
-
-    try {
-      const data = await request("/api/admin/dashboard");
-      const stats = data.stats || {};
-
-      $("usersStat").textContent = stats.users ?? 0;
-      $("ordersStat").textContent = stats.orders ?? 0;
-      $("completedStat").textContent = stats.completed ?? 0;
-      $("pendingStat").textContent = stats.pending ?? 0;
-
-      $("connectionText").textContent = "Ishlayapti";
-      $("systemStatus").textContent = "API va baza ulangan";
-
-      const recentOrders = await request(
-        "/api/admin/orders?limit=8"
-      );
-
-      $("recentOrders").innerHTML = orderRows(recentOrders);
-
-    } finally {
-      $("refreshBtn").disabled = false;
-    }
-  }
-
-  // ALL ORDERS
-  async function loadOrders() {
-    $("ordersList").innerHTML = `
-      <div class="loading">Buyurtmalar yuklanmoqda...</div>
-    `;
-
-    const status = $("orderFilter").value;
-
-    const url =
-      "/api/admin/orders?limit=100" +
-      (status
-        ? "&status=" + encodeURIComponent(status)
-        : "");
-
-    const rows = await request(url);
-
-    state.orders = rows;
-
-    $("ordersList").innerHTML = orderRows(rows);
-  }
-
-  // USERS
-  async function loadUsers() {
-    $("usersList").innerHTML = `
-      <div class="loading">Foydalanuvchilar yuklanmoqda...</div>
-    `;
-
-    const query = $("userSearch").value.trim();
-
-    const url =
-      "/api/admin/users?limit=100" +
-      (query
-        ? "&q=" + encodeURIComponent(query)
-        : "");
-
-    const rows = await request(url);
-
-    state.users = rows;
-
-    if (!Array.isArray(rows) || !rows.length) {
-      $("usersList").innerHTML = `
-        <div class="empty">
-          Foydalanuvchilar topilmadi.
-        </div>
-      `;
-      return;
-    }
-
-    $("usersList").innerHTML = `
-      <table class="data-table">
-
-        <thead>
-          <tr>
-            <th>Ism</th>
-            <th>Telegram ID</th>
-            <th>Username</th>
-            <th>Balans</th>
-            <th>Ro‘yxatdan o‘tgan</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          ${rows.map(user => `
-            <tr>
-              <td>${escapeHTML(user.first_name)}</td>
-
-              <td>${escapeHTML(user.telegram_id)}</td>
-
-              <td>
-                ${
-                  user.username
-                    ? "@" + escapeHTML(user.username)
-                    : "—"
-                }
-              </td>
-
-              <td>${money(user.balance_uzs)}</td>
-
-              <td>
-                ${
-                  user.created_at
-                    ? new Date(user.created_at).toLocaleDateString("uz-UZ")
-                    : "—"
-                }
-              </td>
-            </tr>
-          `).join("")}
-        </tbody>
-
-      </table>
-    `;
-  }
-
-  // CHANGE ORDER STATUS
-  async function changeOrder(id, status) {
-    try {
-      await request(
-        "/api/admin/orders/" + encodeURIComponent(id) + "/status",
-        {
-          method: "PATCH",
-          body: JSON.stringify({ status })
-        }
-      );
-
-      toast("Buyurtma holati yangilandi.");
-
-      if (state.page === "orders") {
-        await loadOrders();
-      } else {
-        await loadDashboard();
-      }
-
-    } catch (error) {
-      toast(error.message);
-    }
-  }
-
-  // PAGE NAVIGATION
-  function showPage(page) {
-    state.page = page;
-
-    document.querySelectorAll(".page").forEach(element => {
-      element.classList.remove("active");
+    document.querySelectorAll(".page").forEach(item => {
+        item.classList.remove("active");
     });
 
-    document.querySelectorAll(".nav").forEach(element => {
-      element.classList.toggle(
-        "active",
-        element.dataset.page === page
-      );
-    });
-
-    const pageElement = $(page + "Page");
-
-    if (pageElement) {
-      pageElement.classList.add("active");
-
-    } else {
-      $("simplePage").classList.add("active");
-
-      const labels = {
-        services: [
-          "Xizmatlar",
-          "Stars, Premium, Gift va Boost sozlamalari",
-          "Xizmatlarni boshqarish"
-        ],
-
-        statistics: [
-          "Statistika",
-          "Buyurtmalar va foydalanuvchilar hisoboti",
-          "Hisobotlar"
-        ],
-
-        notifications: [
-          "Xabarnomalar",
-          "Foydalanuvchilarga xabar yuborish",
-          "Xabarnoma markazi"
-        ],
-
-        security: [
-          "Xavfsizlik",
-          "Admin kirish huquqi va tizim himoyasi",
-          "Xavfsizlik sozlamalari"
-        ],
-
-        settings: [
-          "Sozlamalar",
-          "Admin panel va bot sozlamalari",
-          "Tizim sozlamalari"
-        ]
-      };
-
-      const item = labels[page] || [
-        "Bo‘lim",
-        "",
-        "Tayyorlanmoqda"
-      ];
-
-      $("simpleTitle").textContent = item[0];
-      $("simpleDescription").textContent = item[1];
-      $("comingTitle").textContent = item[2];
-    }
-
-    if (page === "orders") {
-      loadOrders().catch(error => toast(error.message));
-    }
-
-    if (page === "users") {
-      loadUsers().catch(error => toast(error.message));
-    }
-  }
-
-  // NAVIGATION EVENTS
-  document.querySelectorAll(".nav").forEach(button => {
-    button.addEventListener("click", () => {
-      showPage(button.dataset.page);
-    });
-  });
-
-  document.querySelectorAll("[data-go]").forEach(button => {
-    button.addEventListener("click", () => {
-      showPage(button.dataset.go);
-    });
-  });
-
-  // REFRESH
-  $("refreshBtn").addEventListener("click", () => {
-    loadDashboard().catch(error => toast(error.message));
-  });
-
-  $("ordersRefresh").addEventListener("click", () => {
-    loadOrders().catch(error => toast(error.message));
-  });
-
-  // FILTER
-  $("orderFilter").addEventListener("change", () => {
-    loadOrders().catch(error => toast(error.message));
-  });
-
-  // USER SEARCH
-  $("userSearchBtn").addEventListener("click", () => {
-    loadUsers().catch(error => toast(error.message));
-  });
-
-  $("userSearch").addEventListener("keydown", event => {
-    if (event.key === "Enter") {
-      loadUsers().catch(error => toast(error.message));
-    }
-  });
-
-  // ORDER ACTIONS
-  document.addEventListener("click", event => {
-    const complete = event.target.closest("[data-complete]");
-    const cancel = event.target.closest("[data-cancel]");
-
-    if (complete) {
-      changeOrder(
-        complete.dataset.complete,
-        "completed"
-      );
-    }
-
-    if (cancel) {
-      if (confirm("Ushbu buyurtmani bekor qilasizmi?")) {
-        changeOrder(
-          cancel.dataset.cancel,
-          "cancelled"
+    document.querySelectorAll(".nav-item").forEach(item => {
+        item.classList.toggle(
+            "active",
+            item.dataset.page === page
         );
-      }
+    });
+
+    const section = $(`page-${page}`);
+
+    if (section) section.classList.add("active");
+
+    $("pageTitle").textContent = titles[page];
+
+    loadPage(page);
+}
+
+document.querySelectorAll(".nav-item").forEach(button => {
+    button.addEventListener("click", () => {
+        openPage(button.dataset.page);
+    });
+});
+
+document.querySelectorAll("[data-go]").forEach(button => {
+    button.addEventListener("click", () => {
+        openPage(button.dataset.go);
+    });
+});
+
+/* ==========================================
+   ADMIN IDENTITY
+========================================== */
+
+function initializeAdmin() {
+    const user = tg?.initDataUnsafe?.user;
+
+    if (user) {
+        const name = user.first_name || "Administrator";
+
+        $("adminName").textContent = name;
+        $("welcomeName").textContent = name;
+
+        const avatar = document.querySelector(".admin-avatar");
+
+        if (avatar) {
+            avatar.textContent = name.charAt(0).toUpperCase();
+        }
     }
-  });
+}
 
-  // INITIALIZATION
-  async function boot() {
+/* ==========================================
+   CONNECTION STATUS
+========================================== */
+
+function connectionStatus(online, text) {
+    const dot = $("systemStatus");
+
+    dot.style.background = online ? "#27c995" : "#ff6178";
+    dot.style.color = online ? "#27c995" : "#ff6178";
+
+    $("connectionText").textContent = text;
+}
+
+/* ==========================================
+   DASHBOARD
+========================================== */
+
+async function loadDashboard() {
     try {
-      const user = tg?.initDataUnsafe?.user;
-      const name = user?.first_name || "Admin";
+        const data = await api("/dashboard");
+        const stats = data.stats || {};
 
-      $("adminName").textContent = name;
-      $("welcomeName").textContent = name;
+        $("usersStat").textContent = Number(stats.users || 0).toLocaleString("uz-UZ");
+        $("ordersStat").textContent = Number(stats.orders || 0).toLocaleString("uz-UZ");
+        $("completedStat").textContent = Number(stats.completed || 0).toLocaleString("uz-UZ");
+        $("pendingStat").textContent = Number(stats.pending || 0).toLocaleString("uz-UZ");
+        $("revenueStat").textContent = money(stats.revenue);
 
-      await loadDashboard();
+        connectionStatus(true, "Server ulangan");
+
+        await loadRecentOrders();
 
     } catch (error) {
-      const app = document.querySelector(".app");
-
-      if (app) {
-        app.innerHTML = `
-          <main style="
-            max-width:440px;
-            margin:15vh auto;
-            padding:25px;
-            text-align:center;
-            color:#fff;
-            font-family:Inter,sans-serif;
-          ">
-            <div style="font-size:42px">🔒</div>
-
-            <h2>Kirish rad etildi</h2>
-
-            <p style="color:#aaa">
-              ${escapeHTML(error.message)}
-            </p>
-
-            <p style="color:#777;font-size:12px">
-              Admin panelga faqat ruxsat berilgan
-              Telegram akkaunt orqali kirish mumkin.
-            </p>
-          </main>
-        `;
-      }
+        connectionStatus(false, "Server bilan aloqa yo‘q");
+        handleError(error);
     }
-  }
+}
 
-  boot();
+async function loadRecentOrders() {
+    const body = $("recentOrders");
 
-})();
+    try {
+        const orders = await api("/orders?limit=8");
+
+        if (!orders.length) {
+            body.innerHTML = emptyRow(5);
+            return;
+        }
+
+        body.innerHTML = orders.map(order => `
+            <tr>
+                <td>#${escapeHTML(order.id)}</td>
+                <td>${escapeHTML(order.product)}</td>
+                <td>
+                    ${escapeHTML(order.first_name || order.username || order.telegram_id || "—")}
+                </td>
+                <td>${money(order.amount_uzs)}</td>
+                <td>${statusHTML(order.status)}</td>
+            </tr>
+        `).join("");
+
+    } catch (error) {
+        body.innerHTML = emptyRow(5, "Buyurtmalarni yuklab bo‘lmadi.");
+        handleError(error);
+    }
+}
+
+/* ==========================================
+   ORDERS
+========================================== */
+
+async function loadOrders() {
+    const body = $("ordersList");
+
+    body.innerHTML = emptyRow(6, "Buyurtmalar yuklanmoqda...");
+
+    try {
+        allOrders = await api("/orders?limit=100");
+        renderOrders();
+    } catch (error) {
+        body.innerHTML = emptyRow(6, "Buyurtmalar yuklanmadi.");
+        handleError(error);
+    }
+}
+
+function renderOrders() {
+    const query = $("orderSearch").value.trim().toLowerCase();
+    const filter = $("orderFilter").value;
+
+    const filtered = allOrders.filter(order => {
+        const searchable = [
+            order.id,
+            order.target,
+            order.product,
+            order.username,
+            order.telegram_id,
+            order.first_name
+        ].join(" ").toLowerCase();
+
+        const matchesQuery = !query || searchable.includes(query);
+        const matchesStatus = !filter || order.status === filter;
+
+        return matchesQuery && matchesStatus;
+    });
+
+    if (!filtered.length) {
+        $("ordersList").innerHTML = emptyRow(6);
+        return;
+    }
+
+    $("ordersList").innerHTML = filtered.map(order => {
+        const canUpdate = [
+            "pending",
+            "pending_payment"
+        ].includes(order.status);
+
+        return `
+            <tr>
+                <td>#${escapeHTML(order.id)}</td>
+                <td>${escapeHTML(order.product)}</td>
+                <td>${escapeHTML(order.target || "—")}</td>
+                <td>${money(order.amount_uzs)}</td>
+                <td>${statusHTML(order.status)}</td>
+                <td>
+                    ${
+                        canUpdate
+                        ? `
+                            <button
+                                class="small-btn success"
+                                data-order-action="completed"
+                                data-id="${Number(order.id)}"
+                            >Yakunlash</button>
+
+                            <button
+                                class="small-btn danger"
+                                data-order-action="cancelled"
+                                data-id="${Number(order.id)}"
+                            >Bekor qilish</button>
+                        `
+                        : "—"
+                    }
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+$("orderSearch").addEventListener("input", renderOrders);
+$("orderFilter").addEventListener("change", renderOrders);
+
+$("ordersRefreshBtn").addEventListener("click", loadOrders);
+
+$("ordersList").addEventListener("click", async event => {
+    const button = event.target.closest("[data-order-action]");
+    if (!button) return;
+
+    const id = Number(button.dataset.id);
+    const status = button.dataset.orderAction;
+
+    const confirmation = confirm(
+        `#${id} buyurtma holatini "${statusName(status)}" ga o‘zgartirasizmi?`
+    );
+
+    if (!confirmation) return;
+
+    try {
+        button.disabled = true;
+
+        await api(`/orders/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({
+                status,
+                note: null
+            })
+        });
+
+        showToast("Buyurtma holati yangilandi.");
+
+        await loadOrders();
+        await loadDashboard();
+
+    } catch (error) {
+        handleError(error);
+        button.disabled = false;
+    }
+});
+
+/* ==========================================
+   USERS
+========================================== */
+
+async function loadUsers() {
+    const body = $("usersList");
+
+    body.innerHTML = emptyRow(5, "Foydalanuvchilar yuklanmoqda...");
+
+    try {
+        const query = $("userSearch").value.trim();
+
+        const params = new URLSearchParams({
+            limit: "100"
+        });
+
+        if (query) params.set("q", query);
+
+        allUsers = await api(`/users?${params}`);
+
+        renderUsers();
+
+    } catch (error) {
+        body.innerHTML = emptyRow(5, "Foydalanuvchilar yuklanmadi.");
+        handleError(error);
+    }
+}
+
+function renderUsers() {
+    if (!allUsers.length) {
+        $("usersList").innerHTML = emptyRow(5);
+        return;
+    }
+
+    $("usersList").innerHTML = allUsers.map(user => `
+        <tr>
+            <td>
+                <strong>${escapeHTML(user.first_name || "Foydalanuvchi")}</strong>
+                <br>
+                <small>@${escapeHTML(user.username || "username yo‘q")}</small>
+            </td>
+
+            <td>${escapeHTML(user.telegram_id)}</td>
+
+            <td>${money(user.balance_uzs)}</td>
+
+            <td>
+                ${
+                    user.is_blocked
+                    ? '<span class="status blocked">Bloklangan</span>'
+                    : '<span class="status active">Faol</span>'
+                }
+            </td>
+
+            <td>
+                <button
+                    class="small-btn"
+                    data-user-id="${Number(user.id)}"
+                >Batafsil</button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+$("userSearchBtn").addEventListener("click", loadUsers);
+
+$("userSearch").addEventListener("keydown", event => {
+    if (event.key === "Enter") loadUsers();
+});
+
+$("usersList").addEventListener("click", event => {
+    const button = event.target.closest("[data-user-id]");
+    if (!button) return;
+
+    openUser(Number(button.dataset.userId));
+});
+
+async function openUser(id) {
+    currentUserId = id;
+
+    $("userModal").classList.add("show");
+    $("userDetails").textContent = "Ma’lumot yuklanmoqda...";
+
+    try {
+        const data = await api(`/users/${id}`);
+        const user = data.user;
+
+        currentUserBlocked = Boolean(user.is_blocked);
+
+        $("userDetails").innerHTML = `
+            <div class="statistics-list">
+                <div class="statistics-row">
+                    <span>Ism</span>
+                    <strong>${escapeHTML(user.first_name || "—")}</strong>
+                </div>
+
+                <div class="statistics-row">
+                    <span>Telegram ID</span>
+                    <strong>${escapeHTML(user.telegram_id)}</strong>
+                </div>
+
+                <div class="statistics-row">
+                    <span>Username</span>
+                    <strong>@${escapeHTML(user.username || "—")}</strong>
+                </div>
+
+                <div class="statistics-row">
+                    <span>Balans</span>
+                    <strong>${money(user.balance_uzs)}</strong>
+                </div>
+
+                <div class="statistics-row">
+                    <span>Ro‘yxatdan o‘tgan</span>
+                    <strong>${dateFormat(user.created_at)}</strong>
+                </div>
+
+                <div class="statistics-row">
+                    <span>Holat</span>
+                    <strong>
+                        ${currentUserBlocked ? "Bloklangan" : "Faol"}
+                    </strong>
+                </div>
+            </div>
+
+            <h3 style="margin-top:22px">Buyurtmalar tarixi</h3>
+
+            ${
+                data.orders?.length
+                ? data.orders.map(order => `
+                    <div class="statistics-row">
+                        <div>
+                            <strong>#${escapeHTML(order.id)} — ${escapeHTML(order.product)}</strong>
+                            <br>
+                            <small>${dateFormat(order.created_at)}</small>
+                        </div>
+                        <div>
+                            ${money(order.amount_uzs)}
+                            <br>
+                            ${statusHTML(order.status)}
+                        </div>
+                    </div>
+                `).join("")
+                : '<p>Buyurtmalar mavjud emas.</p>'
+            }
+        `;
+
+        $("blockUserBtn").textContent = currentUserBlocked
+            ? "Blokdan chiqarish"
+            : "Foydalanuvchini bloklash";
+
+        $("blockUserBtn").className = currentUserBlocked
+            ? "primary-btn full-btn"
+            : "danger-btn full-btn";
+
+    } catch (error) {
+        $("userDetails").textContent = "Profilni yuklab bo‘lmadi.";
+        handleError(error);
+    }
+}
+
+function closeUserModal() {
+    $("userModal").classList.remove("show");
+    currentUserId = null;
+}
+
+$("closeUserModal").addEventListener("click", closeUserModal);
+
+$("userModal").addEventListener("click", event => {
+    if (event.target === $("userModal")) {
+        closeUserModal();
+    }
+});
+
+/* ==========================================
+   BALANCE MANAGEMENT
+========================================== */
+
+$("saveBalanceBtn").addEventListener("click", async () => {
+    if (!currentUserId) return;
+
+    const amount = Number($("balanceAmount").value);
+    const action = $("balanceAction").value;
+    const button = $("saveBalanceBtn");
+
+    if (!Number.isInteger(amount) || amount <= 0) {
+        showToast("To‘g‘ri summani kiriting.", "error");
+        return;
+    }
+
+    try {
+        setLoading(button, true);
+
+        await api(`/users/${currentUserId}/balance`, {
+            method: "PATCH",
+            body: JSON.stringify({
+                amount,
+                action,
+                reason: "Admin panel orqali balans boshqaruvi"
+            })
+        });
+
+        $("balanceAmount").value = "";
+
+        showToast("Foydalanuvchi balansi yangilandi.");
+
+        await openUser(currentUserId);
+        await loadUsers();
+
+    } catch (error) {
+        handleError(error);
+    } finally {
+        setLoading(button, false);
+    }
+});
+
+/* ==========================================
+   BLOCK / UNBLOCK
+========================================== */
+
+$("blockUserBtn").addEventListener("click", async () => {
+    if (!currentUserId) return;
+
+    const blocked = !currentUserBlocked;
+
+    const confirmation = confirm(
+        blocked
+            ? "Foydalanuvchini bloklashni tasdiqlaysizmi?"
+            : "Foydalanuvchini blokdan chiqarasizmi?"
+    );
+
+    if (!confirmation) return;
+
+    try {
+        await api(`/users/${currentUserId}/block`, {
+            method: "PATCH",
+            body: JSON.stringify({
+                blocked,
+                reason: blocked ? "Administrator qarori" : null
+            })
+        });
+
+        showToast(
+            blocked
+                ? "Foydalanuvchi bloklandi."
+                : "Foydalanuvchi blokdan chiqarildi."
+        );
+
+        await openUser(currentUserId);
+        await loadUsers();
+
+    } catch (error) {
+        handleError(error);
+    }
+});
+
+/* ==========================================
+   STATISTICS
+========================================== */
+
+async function loadStatistics() {
+    try {
+        const [stats, dashboard] = await Promise.all([
+            api("/statistics"),
+            api("/dashboard")
+        ]);
+
+        $("todayRevenue").textContent = money(stats.daily?.revenue);
+        $("totalRevenue").textContent = money(dashboard.stats?.revenue);
+        $("statisticsOrders").textContent =
+            Number(dashboard.stats?.orders || 0).toLocaleString("uz-UZ");
+        $("statisticsUsers").textContent =
+            Number(dashboard.stats?.users || 0).toLocaleString("uz-UZ");
+
+        const days = stats.last_7_days || [];
+
+        if (!days.length) {
+            $("dailyStatistics").textContent = "Statistika mavjud emas.";
+        } else {
+            const maxRevenue = Math.max(
+                1,
+                ...days.map(day => Number(day.revenue || 0))
+            );
+
+            $("dailyStatistics").innerHTML = days.map(day => {
+                const percent = Math.max(
+                    1,
+                    Number(day.revenue || 0) / maxRevenue * 100
+                );
+
+                return `
+                    <div>
+                        <div class="statistics-row">
+                            <span>${escapeHTML(day.date)}</span>
+                            <strong>${money(day.revenue)}</strong>
+                        </div>
+                        <div class="statistics-bar">
+                            <span style="width:${percent}%"></span>
+                        </div>
+                        <small>${Number(day.orders || 0)} ta buyurtma</small>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        const products = stats.products || [];
+
+        $("productStatistics").innerHTML = products.length
+            ? products.map(item => `
+                <div class="statistics-row">
+                    <span>${escapeHTML(item.product)}</span>
+                    <div style="text-align:right">
+                        <strong>${Number(item.orders || 0)} ta</strong>
+                        <br>
+                        <small>${money(item.revenue)}</small>
+                    </div>
+                </div>
+            `).join("")
+            : "Hozircha yakunlangan buyurtmalar mavjud emas.";
+
+    } catch (error) {
+        handleError(error);
+    }
+}
+
+$("statisticsRefreshBtn").addEventListener("click", loadStatistics);
+
+/* ==========================================
+   BROADCAST
+========================================== */
+
+$("broadcastForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const message = $("broadcastMessage").value.trim();
+    const audience = $("broadcastAudience").value;
+    const button = $("broadcastSendBtn");
+
+    if (!message) {
+        showToast("Xabar matnini kiriting.", "error");
+        return;
+    }
+
+    if (!confirm("Ushbu xabarni yuborishni tasdiqlaysizmi?")) {
+        return;
+    }
+
+    try {
+        setLoading(button, true);
+
+        const result = await api("/broadcast", {
+            method: "POST",
+            body: JSON.stringify({
+                message,
+                audience
+            })
+        });
+
+        showToast(
+            `Yuborildi: ${result.sent}. Xatolik: ${result.failed}.`
+        );
+
+        $("broadcastMessage").value = "";
+
+        await loadBroadcastHistory();
+
+    } catch (error) {
+        handleError(error);
+    } finally {
+        setLoading(button, false);
+    }
+});
+
+async function loadBroadcastHistory() {
+    try {
+        const rows = await api("/broadcasts");
+
+        $("broadcastHistory").innerHTML = rows.length
+            ? rows.map(row => `
+                <tr>
+                    <td>${dateFormat(row.created_at)}</td>
+                    <td>${row.audience === "buyers" ? "Xaridorlar" : "Barchasi"}</td>
+                    <td>${Number(row.total)}</td>
+                    <td>${Number(row.sent)}</td>
+                    <td>${Number(row.failed)}</td>
+                </tr>
+            `).join("")
+            : emptyRow(5);
+
+    } catch (error) {
+        $("broadcastHistory").innerHTML = emptyRow(5, "Tarix yuklanmadi.");
+        handleError(error);
+    }
+}
+
+/* ==========================================
+   PROMO CODES
+========================================== */
+
+async function loadPromos() {
+    try {
+        allPromos = await api("/promos");
+        renderPromos();
+    } catch (error) {
+        $("promosList").innerHTML = emptyRow(5, "Promo-kodlar yuklanmadi.");
+        handleError(error);
+    }
+}
+
+function renderPromos() {
+    if (!allPromos.length) {
+        $("promosList").innerHTML = emptyRow(5);
+        return;
+    }
+
+    $("promosList").innerHTML = allPromos.map(promo => `
+        <tr>
+            <td><strong>${escapeHTML(promo.code)}</strong></td>
+            <td>${Number(promo.discount_percent)}%</td>
+            <td>${Number(promo.used_count)} / ${Number(promo.max_uses)}</td>
+            <td>
+                ${
+                    promo.is_active
+                    ? '<span class="status active">Faol</span>'
+                    : '<span class="status blocked">O‘chirilgan</span>'
+                }
+            </td>
+            <td>
+                <button
+                    class="small-btn ${promo.is_active ? "danger" : "success"}"
+                    data-promo-id="${Number(promo.id)}"
+                    data-promo-active="${promo.is_active ? "false" : "true"}"
+                >
+                    ${promo.is_active ? "O‘chirish" : "Faollashtirish"}
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+$("promoForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const code = $("promoCode").value.trim().toUpperCase();
+    const discount = Number($("promoDiscount").value);
+    const maxUses = Number($("promoMaxUses").value);
+    const expires = $("promoExpires").value;
+
+    if (!/^[A-Z0-9_-]{3,40}$/.test(code)) {
+        showToast("Promo-kod 3–40 belgidan iborat bo‘lsin.", "error");
+        return;
+    }
+
+    if (!Number.isInteger(discount) || discount < 1 || discount > 100) {
+        showToast("Chegirma 1 dan 100 gacha bo‘lishi kerak.", "error");
+        return;
+    }
+
+    if (!Number.isInteger(maxUses) || maxUses < 1) {
+        showToast("Foydalanish limitini to‘g‘ri kiriting.", "error");
+        return;
+    }
+
+    try {
+        const payload = {
+            code,
+            discount_percent: discount,
+            max_uses: maxUses,
+            expires_at: expires
+                ? new Date(expires).toISOString()
+                : null
+        };
+
+        await api("/promos", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+
+        showToast("Promo-kod yaratildi.");
+
+        $("promoForm").reset();
+
+        await loadPromos();
+
+    } catch (error) {
+        handleError(error);
+    }
+});
+
+$("promosList").addEventListener("click", async event => {
+    const button = event.target.closest("[data-promo-id]");
+    if (!button) return;
+
+    const id = Number(button.dataset.promoId);
+    const active = button.dataset.promoActive === "true";
+
+    try {
+        await api(`/promos/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ active })
+        });
+
+        showToast("Promo-kod holati yangilandi.");
+        await loadPromos();
+
+    } catch (error) {
+        handleError(error);
+    }
+});
+
+/* ==========================================
+   SECURITY
+========================================== */
+
+async function loadSecurity() {
+    try {
+        const [security, audit] = await Promise.all([
+            api("/security"),
+            api("/audit?limit=50")
+        ]);
+
+        $("securityInfo").innerHTML = `
+            <div>
+                <strong>Joriy administrator:</strong>
+                ${escapeHTML(security.current_admin)}
+            </div>
+
+            <div>
+                <strong>Avtorizatsiya:</strong>
+                ${escapeHTML(security.authentication)}
+            </div>
+
+            <div>
+                <strong>Kirish huquqi:</strong>
+                ${escapeHTML(security.admin_access)}
+            </div>
+
+            <div>
+                <strong>Ruxsat berilgan admin IDlar:</strong>
+                ${security.authorized_admins.map(escapeHTML).join(", ")}
+            </div>
+        `;
+
+        $("auditList").innerHTML = audit.length
+            ? audit.map(row => `
+                <tr>
+                    <td>${escapeHTML(row.admin_id)}</td>
+                    <td>${escapeHTML(row.action)}</td>
+                    <td>${escapeHTML(row.entity)}</td>
+                    <td>${escapeHTML(row.details || "—")}</td>
+                    <td>${dateFormat(row.created_at)}</td>
+                </tr>
+            `).join("")
+            : emptyRow(5);
+
+    } catch (error) {
+        $("securityInfo").textContent = "Xavfsizlik ma’lumotlari yuklanmadi.";
+        $("auditList").innerHTML = emptyRow(5);
+        handleError(error);
+    }
+}
+
+/* ==========================================
+   SETTINGS
+========================================== */
+
+async function loadSettings() {
+    try {
+        const data = await api("/settings");
+        const values = {};
+
+        (data.settings || []).forEach(item => {
+            values[item.key] = item.value;
+        });
+
+        $("settingPanelTitle").value = values.panel_title || "";
+        $("settingSupport").value = values.support_username || "";
+        $("settingMaintenance").value = values.maintenance_notice || "";
+
+    } catch (error) {
+        handleError(error);
+    }
+}
+
+$("settingsForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const settings = {
+        panel_title: $("settingPanelTitle").value.trim(),
+        support_username: $("settingSupport").value.trim(),
+        maintenance_notice: $("settingMaintenance").value.trim()
+    };
+
+    try {
+        for (const [key, value] of Object.entries(settings)) {
+            await api(`/settings/${key}`, {
+                method: "PUT",
+                body: JSON.stringify({ value })
+            });
+        }
+
+        showToast("Sozlamalar saqlandi.");
+
+    } catch (error) {
+        handleError(error);
+    }
+});
+
+/* ==========================================
+   PAGE LOADER
+========================================== */
+
+async function loadPage(page) {
+    switch (page) {
+        case "dashboard":
+            await loadDashboard();
+            break;
+
+        case "orders":
+            await loadOrders();
+            break;
+
+        case "users":
+            await loadUsers();
+            break;
+
+        case "statistics":
+            await loadStatistics();
+            break;
+
+        case "notifications":
+            await loadBroadcastHistory();
+            break;
+
+        case "promos":
+            await loadPromos();
+            break;
+
+        case "security":
+            await loadSecurity();
+            break;
+
+        case "settings":
+            await loadSettings();
+            break;
+    }
+}
+
+/* ==========================================
+   REFRESH
+========================================== */
+
+$("refreshBtn").addEventListener("click", () => {
+    const activePage =
+        document.querySelector(".page.active")?.id?.replace("page-", "")
+        || "dashboard";
+
+    loadPage(activePage);
+});
+
+/* ==========================================
+   START
+========================================== */
+
+async function startAdmin() {
+    initializeAdmin();
+
+    if (!initData) {
+        connectionStatus(false, "Telegram orqali kiring");
+        showToast(
+            "Admin panelni bot ichidagi /admin buyrug‘i orqali oching.",
+            "error"
+        );
+        return;
+    }
+
+    await loadDashboard();
+}
+
+startAdmin();
