@@ -330,10 +330,43 @@ async def telegram_profile(
 # ==========================================
 
 @app.get("/api/catalog")
-async def catalog():
+async def catalog(
+    db: AsyncSession = Depends(get_db),
+):
+    config = await read_catalog_config(db)
+    premium_prices = config["premium_prices"]
+
+    premium_options = [
+        {
+            "duration_months": months,
+            "price_uzs": int(
+                premium_prices.get(str(months), 0)
+            ),
+            "available": int(
+                premium_prices.get(str(months), 0)
+            ) > 0,
+        }
+        for months in (3, 6, 12)
+    ]
+
+    active_gifts = [
+        {
+            "id": gift.get("id"),
+            "name": gift.get("name"),
+            "telegram_id": gift.get("telegram_id"),
+            "price_uzs": int(gift.get("price_uzs", 0)),
+            "active": True,
+        }
+        for gift in config["gifts"]
+        if gift.get("active") is True
+        and int(gift.get("price_uzs", 0) or 0) > 0
+    ]
+
     return {
         "currency": "UZS",
         "stars_price_uzs": settings.stars_price_uzs,
+        "premium_options": premium_options,
+        "gifts": active_gifts,
         "products": [
             {
                 "id": "stars",
@@ -343,12 +376,15 @@ async def catalog():
             {
                 "id": "premium",
                 "title": "Telegram Premium",
-                "available": True,
+                "available": any(
+                    item["available"]
+                    for item in premium_options
+                ),
             },
             {
                 "id": "gift",
                 "title": "Telegram Gift",
-                "available": True,
+                "available": bool(active_gifts),
             },
             {
                 "id": "boost",
@@ -385,13 +421,63 @@ async def create_order(
         )
 
     elif payload.product == "premium":
-        note = f"Telegram Premium muddati: {payload.duration_months} oy."
+        config = await read_catalog_config(db)
+        months = str(payload.duration_months)
+
+        price = int(
+            config["premium_prices"].get(months, 0)
+        )
+
+        if price <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Bu Premium muddati hozircha mavjud emas.",
+            )
+
+        amount = price
+        note = (
+            f"Telegram Premium muddati: "
+            f"{payload.duration_months} oy."
+        )
 
     elif payload.product == "gift":
-        note = f"Gift turi: {payload.gift_type}."
+        config = await read_catalog_config(db)
+
+        gift = next(
+            (
+                item
+                for item in config["gifts"]
+                if item.get("id") == payload.gift_type
+                and item.get("active") is True
+            ),
+            None,
+        )
+
+        if gift is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Tanlangan Gift hozircha mavjud emas.",
+            )
+
+        amount = int(gift.get("price_uzs", 0) or 0)
+
+        if amount <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Tanlangan Gift narxi belgilanmagan.",
+            )
+
+        note = (
+            f"Gift turi: "
+            f"{gift.get('name', 'Telegram Gift')}."
+        )
 
     elif payload.product == "boost":
         note = f"Boost miqdori: {payload.quantity}."
+        note += (
+            " To‘lov provayderi va yetkazib berish "
+            "integratsiyasi ulanmagan."
+        )
 
     order = Order(
         user_id=user.id,
