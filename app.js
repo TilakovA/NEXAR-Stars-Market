@@ -384,12 +384,28 @@
     serviceId = "",
     actionLabel = "Davom etish",
     showAmount = false,
+    compactHeader = false,
     onAction = closeModal
   }) {
     setText("modalTitle", title);
     setText("modalDescription", description);
     setModalSymbol(symbol, serviceId);
     setText("modalAction", actionLabel);
+
+    const modalTitleElement = $("modalTitle");
+    const modalSymbolElement = $("modalSymbol");
+
+    if (modalTitleElement) {
+      modalTitleElement.style.display = compactHeader ? "none" : "";
+    }
+    if (modalSymbolElement) {
+      modalSymbolElement.style.display = compactHeader ? "none" : "";
+    }
+    if (modal && compactHeader) {
+      modal.setAttribute("aria-label", "Balansni to‘ldirish");
+    } else if (modal) {
+      modal.removeAttribute("aria-label");
+    }
 
     resetModalDescription();
 
@@ -1400,11 +1416,12 @@
 
   $("topUpButton")?.addEventListener("click", () => {
     openModal({
-      title: "Balansni to‘ldirish",
+      title: "",
       description: "Balansingizga qancha mablag‘ qo‘shmoqchisiz?",
-      symbol: "+",
+      symbol: "",
       actionLabel: "Davom etish",
       showAmount: true,
+      compactHeader: true,
       onAction: continueBalanceTopUp
     });
 
