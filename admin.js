@@ -522,6 +522,208 @@ async function loadStatistics() {
 }
 
 $("statisticsRefreshBtn").addEventListener("click", loadStatistics);
+/* CATALOG */
+
+async function loadCatalog() {
+    try {
+        const data = await api("/catalog");
+
+        const prices = data.premium_prices || {};
+
+        $("premiumPrice3").value = prices["3"] ?? 0;
+        $("premiumPrice6").value = prices["6"] ?? 0;
+        $("premiumPrice12").value = prices["12"] ?? 0;
+
+        allGifts = Array.isArray(data.gifts) ? data.gifts : [];
+        renderGifts();
+    } catch (error) {
+        $("giftCatalogList").innerHTML = emptyRow(5, "Katalogni yuklab bo‘lmadi.");
+        handleError(error);
+    }
+}
+
+function renderGifts() {
+    const body = $("giftCatalogList");
+
+    if (!allGifts.length) {
+        body.innerHTML = emptyRow(5, "Hozircha Gift qo‘shilmagan.");
+        return;
+    }
+
+    body.innerHTML = allGifts.map(gift => `
+        <tr>
+            <td><strong>${escapeHTML(gift.name)}</strong></td>
+            <td>${escapeHTML(gift.telegram_id || "—")}</td>
+            <td>${money(gift.price_uzs)}</td>
+            <td>
+                ${gift.active && Number(gift.price_uzs) > 0
+                    ? '<span class="status active">Faol</span>'
+                    : '<span class="status blocked">O‘chirilgan</span>'}
+            </td>
+            <td>
+                <button class="small-btn" data-gift-action="edit"
+                    data-id="${escapeHTML(gift.id)}">Tahrirlash</button>
+                <button class="small-btn ${gift.active ? "danger" : "success"}"
+                    data-gift-action="toggle"
+                    data-id="${escapeHTML(gift.id)}">
+                    ${gift.active ? "O‘chirish" : "Yoqish"}
+                </button>
+                <button class="small-btn danger"
+                    data-gift-action="delete"
+                    data-id="${escapeHTML(gift.id)}">O‘chirish</button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+$("premiumCatalogForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const prices = {
+        "3": Number($("premiumPrice3").value),
+        "6": Number($("premiumPrice6").value),
+        "12": Number($("premiumPrice12").value)
+    };
+
+    if (Object.values(prices).some(price =>
+        !Number.isInteger(price) || price < 0 || price > 1000000000
+    )) {
+        showToast("Premium narxlarini to‘g‘ri kiriting.", "error");
+        return;
+    }
+
+    const button = $("savePremiumPricesBtn");
+
+    try {
+        setLoading(button, true);
+
+        await api("/catalog/premium", {
+            method: "PUT",
+            body: JSON.stringify({ prices })
+        });
+
+        showToast("Premium narxlari saqlandi.");
+        await loadCatalog();
+    } catch (error) {
+        handleError(error);
+    } finally {
+        setLoading(button, false);
+    }
+});
+
+$("giftCatalogForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const name = $("newGiftName").value.trim();
+    const telegram_id = $("newGiftTelegramId").value.trim() || null;
+    const price_uzs = Number($("newGiftPrice").value);
+
+    if (!name || !Number.isInteger(price_uzs) ||
+        price_uzs < 0 || price_uzs > 1000000000) {
+        showToast("Gift ma’lumotlarini to‘g‘ri kiriting.", "error");
+        return;
+    }
+
+    const button = $("addGiftBtn");
+
+    try {
+        setLoading(button, true);
+
+        await api("/catalog/gifts", {
+            method: "POST",
+            body: JSON.stringify({ name, telegram_id, price_uzs })
+        });
+
+        $("giftCatalogForm").reset();
+        showToast("Yangi Gift qo‘shildi.");
+        await loadCatalog();
+    } catch (error) {
+        handleError(error);
+    } finally {
+        setLoading(button, false);
+    }
+});
+
+$("giftCatalogList").addEventListener("click", async event => {
+    const button = event.target.closest("[data-gift-action]");
+    if (!button) return;
+
+    const id = button.dataset.id;
+    const action = button.dataset.giftAction;
+    const gift = allGifts.find(item => String(item.id) === String(id));
+
+    if (!gift) return;
+
+    try {
+        if (action === "delete") {
+            if (!confirm(`"${gift.name}" Gift turini butunlay o‘chirasizmi?`)) {
+                return;
+            }
+
+            await api(`/catalog/gifts/${encodeURIComponent(id)}`, {
+                method: "DELETE"
+            });
+
+            showToast("Gift o‘chirildi.");
+        }
+
+        if (action === "toggle") {
+            const active = !gift.active && Number(gift.price_uzs) > 0;
+
+            await api(`/catalog/gifts/${encodeURIComponent(id)}`, {
+                method: "PUT",
+                body: JSON.stringify({
+                    name: gift.name,
+                    telegram_id: gift.telegram_id || null,
+                    price_uzs: Number(gift.price_uzs),
+                    active
+                })
+            });
+
+            showToast(active ? "Gift faollashtirildi." : "Gift o‘chirildi.");
+        }
+
+        if (action === "edit") {
+            const name = prompt("Gift nomi:", gift.name);
+            if (name === null) return;
+
+            const telegram_id = prompt(
+                "Telegram Gift ID (bo‘sh qoldirish mumkin):",
+                gift.telegram_id || ""
+            );
+            if (telegram_id === null) return;
+
+            const priceInput = prompt("Gift narxi (UZS):", gift.price_uzs);
+            if (priceInput === null) return;
+
+            const price_uzs = Number(priceInput);
+
+            if (!name.trim() || !Number.isInteger(price_uzs) ||
+                price_uzs < 0 || price_uzs > 1000000000) {
+                showToast("Gift ma’lumotlarini to‘g‘ri kiriting.", "error");
+                return;
+            }
+
+            await api(`/catalog/gifts/${encodeURIComponent(id)}`, {
+                method: "PUT",
+                body: JSON.stringify({
+                    name: name.trim(),
+                    telegram_id: telegram_id.trim() || null,
+                    price_uzs,
+                    active: Boolean(gift.active)
+                })
+            });
+
+            showToast("Gift ma’lumotlari yangilandi.");
+        }
+
+        await loadCatalog();
+    } catch (error) {
+        handleError(error);
+    }
+});
+
+$("catalogRefreshBtn").addEventListener("click", loadCatalog);
 
 /* BROADCAST */
 
