@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .config import get_settings
 from .database import get_db, init_db
 from .models import User, Order, UserAdminState
-from .admin_api import router as admin_router
+from .admin_api import router as admin_router, read_catalog_config
 from .rate_limit import RateLimiter
 from .schemas import TelegramAuthRequest, OrderCreate
 from .security import validate_telegram_init_data, TelegramAuthError
