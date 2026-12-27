@@ -13,11 +13,12 @@ from aiogram.types import (
     BotCommand,
     BotCommandScopeAllPrivateChats,
 )
+
 from sqlalchemy import select, func, update
 
 from .config import get_settings
 from .database import SessionLocal, init_db
-from .models import User, Order
+from .models import User, Order, UserAdminState
 
 
 logging.basicConfig(level=logging.INFO)
@@ -37,6 +38,39 @@ def is_admin(user_id: int) -> bool:
 
 
 # ==========================================
+# FOYDALANUVCHI BLOKLANGANINI TEKSHIRISH
+# ==========================================
+
+async def is_user_blocked(user_id: int) -> bool:
+    # Administrator o'zini bloklab qo'ymasligi uchun
+    if is_admin(user_id):
+        return False
+
+    async with SessionLocal() as session:
+        result = await session.execute(
+            select(UserAdminState).where(
+                UserAdminState.telegram_id == user_id,
+                UserAdminState.is_blocked.is_(True),
+            )
+        )
+
+        return result.scalar_one_or_none() is not None
+
+
+async def reject_if_blocked(message: Message) -> bool:
+    if not message.from_user:
+        return False
+
+    if await is_user_blocked(message.from_user.id):
+        await message.answer(
+            "⛔ Hisobingiz administrator tomonidan bloklangan."
+        )
+        return True
+
+    return False
+
+
+# ==========================================
 # TELEGRAM KOMANDALAR MENYUSI
 # ==========================================
 
@@ -49,6 +83,10 @@ async def setup_commands():
         BotCommand(
             command="help",
             description="Yordam va foydalanish qo‘llanmasi",
+        ),
+        BotCommand(
+            command="balance",
+            description="Balansni ko‘rish",
         ),
         BotCommand(
             command="admin",
@@ -203,11 +241,13 @@ async def start(message: Message):
         )
         return
 
-    first_name = (
-        message.from_user.first_name
-        if message.from_user
-        else "foydalanuvchi"
-    )
+    if not message.from_user:
+        return
+
+    if await reject_if_blocked(message):
+        return
+
+    first_name = message.from_user.first_name or "foydalanuvchi"
 
     await message.answer(
         f"🌟 NEXAR STARS MARKET\n\n"
@@ -227,6 +267,12 @@ async def start(message: Message):
 
 @dp.message(Command("help"))
 async def help_command(message: Message):
+    if not message.from_user:
+        return
+
+    if await reject_if_blocked(message):
+        return
+
     text = (
         "❓ NEXAR STARS MARKET — YORDAM\n\n"
         "🛍 Botdan qanday foydalaniladi?\n\n"
@@ -263,6 +309,9 @@ async def help_command(message: Message):
 @dp.message(Command("balance"))
 async def balance(message: Message):
     if not message.from_user:
+        return
+
+    if await reject_if_blocked(message):
         return
 
     async with SessionLocal() as session:
