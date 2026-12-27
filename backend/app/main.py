@@ -33,6 +33,8 @@ from .database import get_db, init_db
 
 from .models import User, Order
 
+from .admin_api import router as admin_router
+
 from .rate_limit import RateLimiter
 
 from .schemas import TelegramAuthRequest, OrderCreate
@@ -86,6 +88,8 @@ app = FastAPI(
 
 settings = get_settings()
 
+app.include_router(admin_router)
+
 
 # ==========================================
 # RATE LIMITS
@@ -111,7 +115,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH"],
     allow_headers=[
         "Authorization",
         "Content-Type",
