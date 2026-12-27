@@ -258,6 +258,11 @@
   const serviceStyle = document.createElement("style");
   serviceStyle.id = "nexarServiceStyles";
   serviceStyle.textContent = `
+    .modal-symbol svg {
+      width: 26px;
+      height: 26px;
+    }
+
     .modal .input-label[hidden] {
       display: none;
     }
@@ -318,17 +323,33 @@
     modalDescription.style.overflowY = "";
   }
 
+  // Xizmat oynasi tepasida bosh sahifadagi kartaning ikonkasi turadi.
+  function setModalSymbol(symbol, serviceId) {
+    const element = $("modalSymbol");
+    const icon = serviceId
+      ? document.querySelector(`[data-service="${serviceId}"] .service-icon svg`)
+      : null;
+
+    if (element && icon) {
+      element.replaceChildren(icon.cloneNode(true));
+      return;
+    }
+
+    setText("modalSymbol", symbol);
+  }
+
   function openModal({
     title,
     description,
     symbol = "✦",
+    serviceId = "",
     actionLabel = "Davom etish",
     showAmount = false,
     onAction = closeModal
   }) {
     setText("modalTitle", title);
     setText("modalDescription", description);
-    setText("modalSymbol", symbol);
+    setModalSymbol(symbol, serviceId);
     setText("modalAction", actionLabel);
 
     resetModalDescription();
@@ -1130,6 +1151,7 @@
       description:
         "Qabul qiluvchi username va Stars miqdorini kiriting.",
       symbol: "☆",
+      serviceId: "stars",
       actionLabel: "Buyurtma berish",
       showAmount: true,
       onAction: createStarsOrder
@@ -1169,6 +1191,7 @@
       title: services[serviceId].title,
       description: description + "\n" + NO_PRICE_NOTE,
       symbol: services[serviceId].symbol,
+      serviceId,
       actionLabel: "Buyurtma berish",
       showAmount,
       onAction
@@ -1281,6 +1304,7 @@
         title: service.title,
         description: service.title + " xizmati hozircha ishga tushirilmagan.",
         symbol: service.symbol,
+        serviceId,
         actionLabel: "Tushunarli"
       });
       return;
