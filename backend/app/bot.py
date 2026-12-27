@@ -85,10 +85,6 @@ async def setup_commands():
             description="Yordam va foydalanish qo‘llanmasi",
         ),
         BotCommand(
-            command="balance",
-            description="Balansni ko‘rish",
-        ),
-        BotCommand(
             command="admin",
             description="Admin panel",
         ),
@@ -285,7 +281,6 @@ async def help_command(message: Message):
         "📋 ASOSIY BUYRUQLAR\n\n"
         "/start — Botni ishga tushirish\n"
         "/help — Yordam olish\n"
-        "/balance — Balansni ko‘rish\n\n"
         "⭐ NEXAR Stars Market"
     )
 
@@ -300,35 +295,6 @@ async def help_command(message: Message):
             "Marketni ochish uchun botga "
             "shaxsiy chatda yozing."
         )
-
-
-# ==========================================
-# /BALANCE
-# ==========================================
-
-@dp.message(Command("balance"))
-async def balance(message: Message):
-    if not message.from_user:
-        return
-
-    if await reject_if_blocked(message):
-        return
-
-    async with SessionLocal() as session:
-        result = await session.execute(
-            select(User).where(
-                User.telegram_id == message.from_user.id
-            )
-        )
-
-        user = result.scalar_one_or_none()
-        amount = user.balance_uzs if user else 0
-
-    formatted_amount = f"{amount:,}".replace(",", " ")
-
-    await message.answer(
-        f"💳 Balansingiz: {formatted_amount} so‘m"
-    )
 
 
 # ==========================================
