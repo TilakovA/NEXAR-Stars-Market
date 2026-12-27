@@ -566,11 +566,11 @@ function renderGifts() {
                 <button class="small-btn ${gift.active ? "danger" : "success"}"
                     data-gift-action="toggle"
                     data-id="${escapeHTML(gift.id)}">
-                    ${gift.active ? "O‘chirish" : "Yoqish"}
+                    ${gift.active ? "Faolsizlantirish" : "Faollashtirish"}
                 </button>
                 <button class="small-btn danger"
                     data-gift-action="delete"
-                    data-id="${escapeHTML(gift.id)}">O‘chirish</button>
+                    data-id="${escapeHTML(gift.id)}">Butunlay o‘chirish</button>
             </td>
         </tr>
     `).join("");

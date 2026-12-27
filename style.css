@@ -413,3 +413,27 @@ body.dark .tab-info-row {
   user-select: none;
   -webkit-user-select: none;
 }
+
+
+/* NEXAR MOBILE NATIVE SELECT FIX */
+#durationSelect,
+#giftInput {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  margin: 0 0 14px;
+  padding: 0 14px;
+  border: 1px solid #36577f;
+  border-radius: 14px;
+  background: #101c30;
+  color: #eef5ff;
+  font: 500 14px Inter, system-ui, sans-serif;
+  color-scheme: dark;
+  -webkit-appearance: menulist;
+  appearance: auto;
+}
+#durationSelect:focus,
+#giftInput:focus {
+  outline: 2px solid #559cff;
+  outline-offset: 2px;
+}
