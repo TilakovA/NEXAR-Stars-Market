@@ -23,8 +23,9 @@ from .telegram_profile import USERNAME_RE, fetch_profile
 async def lifespan(app: FastAPI):
     await init_db()
 
-    bot_task = asyncio.create_task(dp.start_polling(bot))
+await setup_commands()
 
+bot_task = asyncio.create_task(dp.start_polling(bot))
     try:
         yield
     finally:
