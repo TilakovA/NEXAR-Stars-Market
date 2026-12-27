@@ -31,7 +31,7 @@ from .config import get_settings
 
 from .database import get_db, init_db
 
-from .models import User, Order
+from .models import User, Order, UserAdminState
 
 from .admin_api import router as admin_router
 
@@ -183,6 +183,18 @@ async def current_user(
             detail=str(exc),
         ) from exc
 
+        blocked = await db.execute(
+        select(UserAdminState).where(
+            UserAdminState.telegram_id == int(telegram_user["id"]),
+            UserAdminState.is_blocked.is_(True),
+        )
+    )
+
+    if blocked.scalar_one_or_none():
+        raise HTTPException(
+            status_code=403,
+            detail="Hisobingiz administrator tomonidan bloklangan.",
+        )
     api_limit.check(
         int(telegram_user["id"])
     )
@@ -285,6 +297,18 @@ async def telegram_login(
             detail=str(exc),
         ) from exc
 
+        blocked = await db.execute(
+        select(UserAdminState).where(
+            UserAdminState.telegram_id == int(data["id"]),
+            UserAdminState.is_blocked.is_(True),
+        )
+    )
+
+    if blocked.scalar_one_or_none():
+        raise HTTPException(
+            status_code=403,
+            detail="Hisobingiz administrator tomonidan bloklangan.",
+        )
     api_limit.check(int(data["id"]))
 
     result = await db.execute(
