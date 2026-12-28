@@ -1328,11 +1328,37 @@
     update();
     installCatalogPicker(select, placeholder).sync(items, true);
   }
+  function updatePremiumManualInfo() {
+    if (!durationSelect) return;
+
+    let info = document.getElementById("premiumManualInfo");
+
+    if (!info) {
+      info = document.createElement("p");
+      info.id = "premiumManualInfo";
+      info.style.fontSize = "12px";
+      info.style.lineHeight = "1.5";
+      info.style.marginTop = "8px";
+      info.style.color = "var(--muted, #718096)";
+      durationSelect.insertAdjacentElement("afterend", info);
+    }
+
+    const isManual = Number(durationSelect.value) === 1;
+    info.hidden = !isManual;
+    info.textContent = isManual
+      ? "ℹ️ Ushbu 1 oylik tarif admin tomonidan qo‘lda olib beriladi. Buyurtmadan so‘ng admin Siz bilan bog‘lanadi."
+      : "";
+  }
+
   function catalogPrice(select) {
     const price = Number(select.selectedOptions[0]?.dataset.price || 0);
     const desc = document.getElementById("modalDescription");
 
     if (!desc) return;
+
+    if (currentService === "premium" && select === durationSelect) {
+      updatePremiumManualInfo();
+    }
 
     const priceText = price
       ? "Narxi: " + price.toLocaleString("uz-UZ") + " UZS"
@@ -1361,6 +1387,7 @@
     durationLabel.hidden = false;
     durationSelect.hidden = false;
     fillCatalog(durationSelect, (catalog?.premium_options || []).filter(x => x.available && Number(x.price_uzs)>0).map(x => ({id:String(x.duration_months),label:x.duration_months+" oy — "+Number(x.price_uzs).toLocaleString("uz-UZ")+" UZS",price:x.price_uzs})), "Muddatni tanlang", () => catalogPrice(durationSelect));
+    updatePremiumManualInfo();
     targetInput.focus();
   }
 

@@ -191,6 +191,58 @@ async def notify_order_created(telegram_id: int, order):
         logging.exception("Yangi buyurtma xabarnomasi yuborilmadi.")
 
 
+async def notify_manual_premium_order(
+    order,
+    customer_telegram_id: int,
+    customer_username: str | None,
+    customer_name: str,
+):
+    username = (customer_username or "").strip().lstrip("@")
+
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", username):
+        contact_url = f"https://t.me/{username}"
+    else:
+        contact_url = f"tg://user?id={customer_telegram_id}"
+
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="👤 Mijozga yozish",
+                    url=contact_url,
+                )
+            ]
+        ]
+    )
+
+    message_text = (
+        "🌟 <b>YANGI 1 OYLIK PREMIUM BUYURTMASI</b>\n\n"
+        f"🆔 Buyurtma: #{order.id}\n"
+        f"👤 Mijoz: {html.escape(customer_name or 'Telegram user')}\n"
+        f"🆔 Telegram ID: <code>{customer_telegram_id}</code>\n"
+        f"📱 Username: @{html.escape(username or 'yo‘q')}\n"
+        f"🎯 Qabul qiluvchi: @{html.escape(str(order.target))}\n"
+        f"💰 Summa: {order.amount_uzs:,} so‘m\n"
+        "📦 Tarif: 1 oy\n"
+        "📍 Holat: ⏳ Admin tomonidan bajarilishi kerak.\n\n"
+        "Premiumni mijozga olib bergach, admin paneldan "
+        "buyurtmani bajarilgan deb belgilang."
+    )
+
+    for admin_id in settings.admins:
+        try:
+            await bot.send_message(
+                chat_id=admin_id,
+                text=message_text,
+                parse_mode="HTML",
+                reply_markup=keyboard,
+            )
+        except Exception:
+            logging.exception(
+                "1 oylik Premium buyurtmasini adminga yuborib bo‘lmadi."
+            )
+
+
 async def notify_order_status_changed(
     telegram_id: int,
     order_id: int,
