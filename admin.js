@@ -535,6 +535,7 @@ async function loadCatalog() {
 
         const prices = data.premium_prices || {};
 
+        $("premiumPrice1").value = prices["1"] ?? 0;
         $("premiumPrice3").value = prices["3"] ?? 0;
         $("premiumPrice6").value = prices["6"] ?? 0;
         $("premiumPrice12").value = prices["12"] ?? 0;
@@ -585,6 +586,7 @@ $("premiumCatalogForm").addEventListener("submit", async event => {
     event.preventDefault();
 
     const prices = {
+        "1": Number($("premiumPrice1").value),
         "3": Number($("premiumPrice3").value),
         "6": Number($("premiumPrice6").value),
         "12": Number($("premiumPrice12").value)

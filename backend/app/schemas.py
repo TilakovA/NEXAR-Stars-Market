@@ -57,9 +57,9 @@ class OrderCreate(BaseModel):
                 )
 
         elif self.product == "premium":
-            if self.duration_months not in {3, 6, 12}:
+            if self.duration_months not in {1, 3, 6, 12}:
                 raise ValueError(
-                    "Premium muddati 3, 6 yoki 12 oy "
+                    "Premium muddati 1, 3, 6 yoki 12 oy "
                     "bo‘lishi kerak."
                 )
 

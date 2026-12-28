@@ -588,7 +588,7 @@ async def security_info(admin_id: int = Depends(require_admin)):
 
 CATALOG_SETTING_KEY = "catalog_config"
 DEFAULT_CATALOG = {
-    "premium_prices": {"3": 0, "6": 0, "12": 0},
+    "premium_prices": {"1": 0, "3": 0, "6": 0, "12": 0},
     "gifts": [],
 }
 
@@ -638,7 +638,7 @@ async def read_catalog_config(db: AsyncSession) -> dict:
         gifts = []
 
     clean_prices = {}
-    for months in ("3", "6", "12"):
+    for months in ("1", "3", "6", "12"):
         try:
             clean_prices[months] = max(0, min(1000000000, int(prices.get(months, 0))))
         except (TypeError, ValueError):
@@ -677,16 +677,20 @@ async def update_premium_catalog(
     admin_id: int = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    if set(payload.prices) != {"3", "6", "12"}:
-        raise HTTPException(status_code=400, detail="3, 6 va 12 oylik narxlarni kiriting.")
+    if set(payload.prices) not in ({"3", "6", "12"}, {"1", "3", "6", "12"}):
+        raise HTTPException(status_code=400, detail="1, 3, 6 va 12 oylik narxlarni kiriting.")
 
-    prices = {}
+    config = await read_catalog_config(db)
+
+    # Eski frontend 1 oylik narx yubormasa,
+    # mavjud narxni yo'qotmaymiz.
+    prices = dict(config["premium_prices"])
+
     for months, price in payload.prices.items():
         if isinstance(price, bool) or not isinstance(price, int) or not 0 <= price <= 1000000000:
             raise HTTPException(status_code=400, detail="Narx 0 dan 1 milliard so‘mgacha bo‘lishi kerak.")
         prices[months] = price
 
-    config = await read_catalog_config(db)
     config["premium_prices"] = prices
     await save_catalog_config(db, config)
     await write_audit(db, admin_id, "premium_prices_updated", "catalog", json.dumps(prices))

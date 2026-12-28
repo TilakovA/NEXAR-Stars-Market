@@ -393,7 +393,7 @@ async def catalog(
                 premium_prices.get(str(months), 0)
             ) > 0,
         }
-        for months in (3, 6, 12)
+        for months in (1, 3, 6, 12)
     ]
 
     active_gifts = [

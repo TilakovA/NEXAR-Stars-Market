@@ -744,7 +744,7 @@
       durationSelect.id = "durationSelect";
       durationSelect.hidden = true;
 
-      [3, 6, 12].forEach((months) => {
+      [1, 3, 6, 12].forEach((months) => {
         durationSelect.add(new Option(months + " oy", String(months)));
       });
 
@@ -1331,7 +1331,24 @@
   function catalogPrice(select) {
     const price = Number(select.selectedOptions[0]?.dataset.price || 0);
     const desc = document.getElementById("modalDescription");
-    if (desc) desc.textContent = price ? "Narxi: " + price.toLocaleString("uz-UZ") + " UZS" : "Hozircha mavjud emas";
+
+    if (!desc) return;
+
+    const priceText = price
+      ? "Narxi: " + price.toLocaleString("uz-UZ") + " UZS"
+      : "Hozircha mavjud emas";
+
+    if (
+      currentService === "premium" &&
+      select === durationSelect &&
+      Number(select.value) === 1
+    ) {
+      desc.textContent =
+        priceText +
+        " • Ushbu tarif admin tomonidan olib beriladi.";
+    } else {
+      desc.textContent = priceText;
+    }
   }
   function openPremiumModal() {
     if (!openOrderForm(
