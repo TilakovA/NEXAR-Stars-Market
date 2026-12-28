@@ -1,0 +1,138 @@
+/* =========================================================
+   SILLIQ O‘TISHLAR
+   Ranglar, o‘lchamlar va joylashuv o‘zgarmaydi, faqat harakat.
+   Shu fayl va motion.js o‘chirilsa, hammasi avvalgidek bo‘ladi.
+   ========================================================= */
+
+html.nx-motion { -webkit-tap-highlight-color: transparent; }
+html.nx-motion body { overflow-x: hidden; }
+
+/* ---------- Bo‘lim almashganda ---------- */
+
+html.nx-motion .tab-content { animation: none; }
+
+html.nx-motion .nx-enter,
+html.nx-motion .tab-content.nx-enter {
+  animation: nx-page .34s cubic-bezier(.22, .75, .25, 1) backwards;
+  animation-delay: calc(var(--nx-i, 0) * 35ms);
+}
+
+/* Bo‘lim ichidagi kartalar ketma-ket chiqadi */
+html.nx-motion .tab-product-grid > *,
+html.nx-motion .tab-order-list > *,
+html.nx-motion .tab-stat-card,
+html.nx-motion .tab-info-card,
+html.nx-motion .tab-empty {
+  animation: nx-rise .36s cubic-bezier(.22, .75, .25, 1) backwards;
+}
+
+html.nx-motion .tab-product-grid > :nth-child(2),
+html.nx-motion .tab-order-list > :nth-child(2),
+html.nx-motion .tab-info-card { animation-delay: 45ms; }
+html.nx-motion .tab-product-grid > :nth-child(3),
+html.nx-motion .tab-order-list > :nth-child(3) { animation-delay: 90ms; }
+html.nx-motion .tab-product-grid > :nth-child(4),
+html.nx-motion .tab-order-list > :nth-child(4) { animation-delay: 135ms; }
+html.nx-motion .tab-order-list > :nth-child(5) { animation-delay: 180ms; }
+html.nx-motion .tab-order-list > :nth-child(n+6) { animation-delay: 220ms; }
+
+/* Tez yuklansa "Yuklanmoqda" yozuvi miltillamaydi */
+html.nx-motion .tab-loading { animation: nx-fade .25s ease .15s backwards; }
+
+/* ---------- Pastki menyu ---------- */
+
+html.nx-motion .bottom-nav .nav-item {
+  position: relative;
+  z-index: 1;
+  transition: color .25s ease, transform .16s ease;
+}
+
+html.nx-motion .bottom-nav .nav-item svg { transition: color .25s ease; }
+html.nx-motion .bottom-nav .nav-item:active { transform: scale(.94); }
+
+/* Tanlangan bo‘lim foni endi .nx-pill, ko‘rinishi aynan o‘sha */
+html.nx-motion .bottom-nav .nav-item.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+html.nx-motion .nx-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .88);
+  box-shadow: 0 5px 14px rgba(56, 82, 122, .16);
+  pointer-events: none;
+  transition: transform .36s cubic-bezier(.3, .75, .2, 1), width .36s ease;
+}
+
+html.nx-motion body.dark .nx-pill { background: #304665; }
+
+/* ---------- Tugma bosilganda ---------- */
+
+html.nx-motion .primary-button,
+html.nx-motion .tab-retry-button,
+html.nx-motion .icon-button { transition: transform .16s ease; }
+
+html.nx-motion .balance-preset {
+  transition: transform .16s ease, background-color .2s ease,
+    border-color .2s ease, box-shadow .2s ease;
+}
+
+html.nx-motion .primary-button:active,
+html.nx-motion .tab-retry-button:active,
+html.nx-motion .balance-preset:active { transform: scale(.975); }
+html.nx-motion .icon-button:active { transform: scale(.92); }
+
+/* ---------- Oynalar silliq ochiladi va yopiladi ---------- */
+
+html.nx-motion .modal-backdrop {
+  transition: opacity .22s ease, display .22s allow-discrete;
+}
+
+html.nx-motion .modal-backdrop .modal {
+  transition: transform .3s cubic-bezier(.22, .9, .3, 1);
+}
+
+html.nx-motion .modal-backdrop[hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.nx-motion .modal-backdrop[hidden] .modal {
+  transform: translateY(16px) scale(.97);
+}
+
+@starting-style {
+  html.nx-motion .modal-backdrop:not([hidden]) { opacity: 0; }
+  html.nx-motion .modal-backdrop:not([hidden]) .modal {
+    transform: translateY(16px) scale(.97);
+  }
+}
+
+html.nx-motion .modal-backdrop.nx-leaving {
+  pointer-events: none;
+  transition: none;
+  animation: nx-out .22s ease forwards;
+}
+
+html.nx-motion .modal-backdrop.nx-leaving .modal {
+  transition: none;
+  animation: nx-sheet-out .22s ease forwards;
+}
+
+@keyframes nx-page { from { opacity: 0; transform: translateX(var(--nx-shift, 16px)); } }
+@keyframes nx-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes nx-fade { from { opacity: 0; } }
+@keyframes nx-out { to { opacity: 0; } }
+@keyframes nx-sheet-out { to { transform: translateY(16px) scale(.97); } }
+
+/* Telefonda animatsiya o‘chirilgan bo‘lsa, harakat qo‘shilmaydi */
+@media (prefers-reduced-motion: reduce) {
+  html.nx-motion *,
+  html.nx-motion .nx-pill {
+    animation: none !important;
+    transition: none !important;
+  }
+}
