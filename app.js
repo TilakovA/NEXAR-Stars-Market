@@ -1315,7 +1315,7 @@
     return select._nexarPicker;
   }
 
-  function fillCatalog(select, items, placeholder, update) {
+  function fillCatalog(select, items, placeholder, update, autoSelect = true) {
     select.replaceChildren();
     select.add(new Option(placeholder, ""));
     items.forEach(item => {
@@ -1324,7 +1324,7 @@
       select.add(opt);
     });
     select.onchange = update;
-    if (items.length) select.selectedIndex = 1;
+    if (items.length && autoSelect) select.selectedIndex = 1;
     update();
     installCatalogPicker(select, placeholder).sync(items, true);
   }
@@ -1358,6 +1358,11 @@
 
     if (currentService === "premium" && select === durationSelect) {
       updatePremiumManualInfo();
+
+      if (!select.value) {
+        desc.textContent = "Muddatni tanlang.";
+        return;
+      }
     }
 
     const priceText = price
@@ -1386,7 +1391,7 @@
     showTargetField("Qabul qiluvchi username", "Telegram username");
     durationLabel.hidden = false;
     durationSelect.hidden = false;
-    fillCatalog(durationSelect, (catalog?.premium_options || []).filter(x => x.available && Number(x.price_uzs)>0).map(x => ({id:String(x.duration_months),label:x.duration_months+" oy — "+Number(x.price_uzs).toLocaleString("uz-UZ")+" UZS",price:x.price_uzs})), "Muddatni tanlang", () => catalogPrice(durationSelect));
+    fillCatalog(durationSelect, (catalog?.premium_options || []).filter(x => x.available && Number(x.price_uzs)>0).map(x => ({id:String(x.duration_months),label:x.duration_months+" oy — "+Number(x.price_uzs).toLocaleString("uz-UZ")+" UZS",price:x.price_uzs})), "Muddatni tanlang", () => catalogPrice(durationSelect), false);
     updatePremiumManualInfo();
     targetInput.focus();
   }

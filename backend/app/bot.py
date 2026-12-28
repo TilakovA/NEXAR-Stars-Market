@@ -218,10 +218,9 @@ async def notify_manual_premium_order(
     message_text = (
         "🌟 <b>YANGI 1 OYLIK PREMIUM BUYURTMASI</b>\n\n"
         f"🆔 Buyurtma: #{order.id}\n"
-        f"👤 Mijoz: {html.escape(customer_name or 'Telegram user')}\n"
         f"🆔 Telegram ID: <code>{customer_telegram_id}</code>\n"
         f"📱 Username: @{html.escape(username or 'yo‘q')}\n"
-        f"🎯 Qabul qiluvchi: @{html.escape(str(order.target))}\n"
+        f"🎯 Qabul qiluvchi: {html.escape(customer_name or 'Telegram user')}\n"
         f"💰 Summa: {order.amount_uzs:,} so‘m\n"
         "📦 Tarif: 1 oy\n"
         "📍 Holat: ⏳ Admin tomonidan bajarilishi kerak.\n\n"
