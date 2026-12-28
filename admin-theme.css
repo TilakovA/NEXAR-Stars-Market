@@ -1,0 +1,304 @@
+/* =========================================================
+   KUNDUZGI / TUNGI REJIM
+   Tungi rejim admin.css dagi ko‘rinishning o‘zi.
+   Bu yerda faqat tugma va kunduzgi ranglar.
+   ========================================================= */
+
+/* ---------- Tugma ---------- */
+
+.theme-toggle {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    margin-top: auto;
+    padding: 9px 13px;
+    border: 1px solid var(--glass-line);
+    border-radius: 999px;
+    background: var(--glass);
+    box-shadow: var(--glass-shine);
+    color: #cbd5ee;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.theme-toggle svg {
+    flex: 0 0 auto;
+    width: 19px;
+    height: 19px;
+}
+
+.theme-toggle .theme-sun { color: #ffc861; }
+.theme-toggle .theme-moon { display: none; color: #6b52e8; }
+.theme-toggle ~ .sidebar-bottom { margin-top: 8px; }
+
+/* Ekran past bo‘lsa faqat bo‘limlar ro‘yxati aylanadi, tugma pastda qoladi */
+@media (max-width: 700px) and (max-height: 599px),
+       (min-width: 701px) and (max-height: 799px) {
+    .sidebar .navigation {
+        flex: 0 1 auto;
+        min-height: 0;
+        margin: 0 -4px;
+        padding: 0 4px;
+        overflow-y: auto;
+        scrollbar-width: none;
+    }
+
+    .sidebar .navigation::-webkit-scrollbar { display: none; }
+    .sidebar .navigation > * { flex-shrink: 0; }
+}
+
+@media (min-width: 701px) {
+    .theme-toggle { margin-bottom: 4px; }
+    .theme-toggle .theme-label::after { content: " rejim"; }
+}
+
+@media (max-width: 700px) {
+    .theme-toggle {
+        flex-direction: column;
+        align-self: center;
+        gap: 3px;
+        width: 62px;
+        height: 62px;
+        margin: auto 0 4px;
+        padding: 0;
+        border-radius: 50%;
+        font-size: 8px;
+        line-height: 1.25;
+    }
+
+    .theme-toggle svg { width: 21px; height: 21px; }
+}
+
+@media (min-width: 701px) and (max-height: 799px) {
+    .sidebar .navigation {
+        margin-right: -17px;
+        margin-left: -17px;
+        padding-right: 17px;
+        padding-left: 17px;
+    }
+}
+
+@media (max-width: 700px) and (max-height: 660px) {
+    .sidebar .nav-item { padding-top: 4px; padding-bottom: 4px; }
+    .theme-toggle { width: 50px; height: 50px; gap: 1px; }
+}
+
+/* =========================================================
+   KUNDUZGI RANGLAR
+   ========================================================= */
+
+html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #edf0fa;
+    --surface: #ffffff;
+    --surface2: #e8ecf8;
+    --border: rgba(60, 80, 150, .14);
+    --text: #18213b;
+    --muted: #5c6886;
+    --green: #0b8a61;
+    --glass: linear-gradient(150deg, rgba(255, 255, 255, .94), rgba(255, 255, 255, .68));
+    --glass-line: rgba(70, 90, 165, .17);
+    --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .95);
+    --glass-shadow: 0 10px 26px rgba(52, 66, 130, .12);
+}
+
+html[data-theme="light"] body::before {
+    background:
+        radial-gradient(70% 36% at 8% 6%, rgba(82, 133, 255, .24), transparent 70%),
+        radial-gradient(70% 36% at 100% 36%, rgba(147, 101, 255, .20), transparent 70%),
+        radial-gradient(80% 36% at 12% 94%, rgba(39, 201, 149, .18), transparent 70%),
+        var(--bg);
+}
+
+/* ---------- Menyu ---------- */
+
+html[data-theme="light"] .brand h2 span { color: #6a50ee; }
+html[data-theme="light"] .nav-label { color: #737e9c; }
+html[data-theme="light"] .nav-item { color: #53607f; }
+
+html[data-theme="light"] .nav-item:hover {
+    background: rgba(70, 90, 165, .08);
+    color: var(--text);
+}
+
+html[data-theme="light"] .nav-item.active {
+    color: #fff;
+    border-color: rgba(255, 255, 255, .75);
+    background: linear-gradient(145deg, #4c7df4, #8a61ec);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 18px rgba(82, 108, 255, .30);
+}
+
+html[data-theme="light"] .nav-item.active span { color: #fff; }
+html[data-theme="light"] .admin-avatar { color: #fff; }
+html[data-theme="light"] .sidebar-version { color: #6b7593; }
+html[data-theme="light"] .theme-toggle { color: #2f3b5c; }
+html[data-theme="light"] .theme-toggle .theme-sun { display: none; }
+html[data-theme="light"] .theme-toggle .theme-moon { display: block; }
+
+/* ---------- Yozuvlar ---------- */
+
+html[data-theme="light"] .topbar h1,
+html[data-theme="light"] .section-heading h2,
+html[data-theme="light"] .modal-header h2,
+html[data-theme="light"] .modal-content h3 {
+    background-image: linear-gradient(92deg, #18213b 20%, #3a49ae 68%, #7a44d4);
+}
+
+html[data-theme="light"] .breadcrumb { color: #4659d0; }
+html[data-theme="light"] .panel-card h3 { color: var(--text); }
+html[data-theme="light"] .section-heading p,
+html[data-theme="light"] .panel-card > p { color: var(--muted); }
+html[data-theme="light"] .form-group label { color: #3b4768; }
+
+/* ---------- Kartalar ---------- */
+
+html[data-theme="light"] .welcome-section {
+    background:
+        radial-gradient(circle at 92% 8%, rgba(147, 101, 255, .30), transparent 46%),
+        linear-gradient(140deg, rgba(82, 133, 255, .22), rgba(147, 101, 255, .12)),
+        rgba(255, 255, 255, .72);
+}
+
+html[data-theme="light"] .welcome-section h2 span { color: #5844dc; }
+html[data-theme="light"] .welcome-section p { color: #46537a; }
+html[data-theme="light"] .welcome-icon { color: #7656ee; }
+
+html[data-theme="light"] .stat-top { color: #2f3b5c; }
+html[data-theme="light"] .stat-card > span { color: #46537a; }
+html[data-theme="light"] .stat-card small { color: #616d8c; }
+html[data-theme="light"] .stat-icon.blue { color: #2860dc; background: rgba(82, 133, 255, .14); }
+html[data-theme="light"] .stat-icon.purple { color: #7142dc; background: rgba(147, 101, 255, .14); }
+html[data-theme="light"] .stat-icon.green { color: #0a815b; background: rgba(39, 201, 149, .17); }
+html[data-theme="light"] .stat-icon.orange { color: #b95f06; background: rgba(255, 173, 85, .22); }
+
+html[data-theme="light"] .revenue-card {
+    border-color: rgba(20, 150, 105, .32);
+    background:
+        linear-gradient(135deg, rgba(39, 201, 149, .24), rgba(82, 133, 255, .08)),
+        rgba(255, 255, 255, .72);
+}
+
+html[data-theme="light"] .revenue-card span { color: #17634b; }
+html[data-theme="light"] .revenue-card small { color: #44705f; }
+html[data-theme="light"] .revenue-icon { color: #0a815b; background: rgba(39, 201, 149, .18); }
+
+/* ---------- Jadvallar va holatlar ---------- */
+
+html[data-theme="light"] thead { background: rgba(70, 90, 165, .07); }
+html[data-theme="light"] th { color: #5a6786; }
+html[data-theme="light"] td { color: #2c3753; }
+html[data-theme="light"] tbody tr:hover { background: rgba(70, 90, 165, .05); }
+
+html[data-theme="light"] .status {
+    border-color: rgba(70, 90, 165, .12);
+    background: rgba(95, 108, 138, .12);
+    color: #505c7a;
+}
+
+html[data-theme="light"] .status.completed,
+html[data-theme="light"] .status.active { color: #08724f; background: rgba(39, 201, 149, .17); }
+html[data-theme="light"] .status.pending,
+html[data-theme="light"] .status.pending_payment { color: #8f5004; background: rgba(255, 173, 85, .24); }
+html[data-theme="light"] .status.cancelled,
+html[data-theme="light"] .status.rejected,
+html[data-theme="light"] .status.blocked { color: #b72238; background: rgba(255, 97, 120, .14); }
+html[data-theme="light"] .status.processing { color: #2a50bc; background: rgba(82, 133, 255, .14); }
+
+/* ---------- Tugmalar va maydonlar ---------- */
+
+html[data-theme="light"] .icon-button,
+html[data-theme="light"] .close-modal { color: #2b3a66; }
+
+html[data-theme="light"] .secondary-btn {
+    border-color: rgba(82, 133, 255, .34);
+    background: #fff;
+    color: #3251bd;
+}
+
+html[data-theme="light"] .secondary-btn:hover { background: #eef2ff; }
+html[data-theme="light"] .danger-btn {
+    border-color: rgba(214, 45, 70, .28);
+    background: rgba(255, 80, 105, .12);
+    color: #b72238;
+}
+
+html[data-theme="light"] .small-btn {
+    border-color: rgba(70, 90, 165, .15);
+    background: rgba(82, 133, 255, .13);
+    color: #2a50bc;
+}
+
+html[data-theme="light"] .small-btn.danger { color: #b72238; background: rgba(255, 80, 105, .13); }
+html[data-theme="light"] .small-btn.success { color: #08724f; background: rgba(39, 201, 149, .17); }
+
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+    border-color: rgba(70, 90, 165, .24);
+    background-color: #fff;
+    box-shadow: inset 0 1px 4px rgba(52, 66, 130, .07);
+    color: var(--text);
+}
+
+html[data-theme="light"] input:focus,
+html[data-theme="light"] select:focus,
+html[data-theme="light"] textarea:focus {
+    border-color: #648cff;
+    box-shadow: 0 0 0 3px rgba(82, 133, 255, .18);
+}
+
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder { color: #7f89a5; }
+
+html[data-theme="light"] select option { background: #fff; color: var(--text); }
+
+/* ---------- Ro‘yxatlar, oyna ---------- */
+
+html[data-theme="light"] .statistics-row,
+html[data-theme="light"] #securityInfo div {
+    border-color: rgba(70, 90, 165, .14);
+    background: rgba(255, 255, 255, .74);
+}
+
+html[data-theme="light"] .statistics-bar { background: rgba(70, 90, 165, .14); }
+html[data-theme="light"] #securityInfo { color: #333f61; }
+html[data-theme="light"] .modal { background: rgba(28, 38, 75, .36); }
+
+html[data-theme="light"] .modal-content {
+    background: linear-gradient(160deg, rgba(255, 255, 255, .98), rgba(237, 241, 253, .98));
+}
+
+/* ---------- Telefondagi kartalar ---------- */
+
+@media (max-width: 700px) {
+    html[data-theme="light"] .navigation .nav-label { background: rgba(70, 90, 165, .20); }
+    html[data-theme="light"] td::before { color: #6c7794; }
+
+    html[data-theme="light"] #recentOrders td:nth-child(1),
+    html[data-theme="light"] #recentOrders td:nth-child(2),
+    html[data-theme="light"] #recentOrders td:nth-child(4),
+    html[data-theme="light"] #ordersList td:nth-child(1),
+    html[data-theme="light"] #ordersList td:nth-child(2),
+    html[data-theme="light"] #ordersList td:nth-child(4),
+    html[data-theme="light"] #usersList td:nth-child(1) strong,
+    html[data-theme="light"] #usersList td:nth-child(3),
+    html[data-theme="light"] #giftCatalogList td:nth-child(1),
+    html[data-theme="light"] #giftCatalogList td:nth-child(3),
+    html[data-theme="light"] #broadcastHistory td:nth-child(1),
+    html[data-theme="light"] #promosList td:nth-child(1),
+    html[data-theme="light"] #promosList td:nth-child(2),
+    html[data-theme="light"] #auditList td:nth-child(2) { color: var(--text); }
+
+    html[data-theme="light"] #recentOrders td:nth-child(3),
+    html[data-theme="light"] #ordersList td:nth-child(3),
+    html[data-theme="light"] #usersList td:nth-child(1) small,
+    html[data-theme="light"] #giftCatalogList td:nth-child(2),
+    html[data-theme="light"] #broadcastHistory td:nth-child(2),
+    html[data-theme="light"] #auditList td:nth-child(1),
+    html[data-theme="light"] #auditList td:nth-child(4),
+    html[data-theme="light"] #auditList td:nth-child(5) { color: var(--muted); }
+}
