@@ -9,17 +9,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
   <link rel="stylesheet" href="motion.css?v=1">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
-      <div class="brand-mark" aria-hidden="true">N</div>
-      <div class="brand-copy">
-        <span class="eyebrow">WELCOME TO</span>
-        <strong>NEXAR <span>STARS MARKET</span></strong>
+      <div class="brand-chip">
+        <div class="brand-mark" aria-hidden="true">N</div>
+        <div class="brand-copy">
+          <strong>NEXAR <span>STARS MARKET</span></strong>
+        </div>
       </div>
       <button class="icon-button theme-toggle" id="themeToggle" aria-label="Mavzuni almashtirish">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
@@ -27,12 +28,14 @@
     </header>
 
     <section class="greeting">
-      <div class="avatar" id="userAvatar">N</div>
-      <div>
-        <p class="greeting-title">Salom, <strong id="userName">Do‘stim</strong> 👋</p>
+      <div class="greeting-copy">
+        <p class="greeting-title"><span class="greeting-hello">Salom 👋</span><strong id="userName">Do‘stim</strong></p>
         <p class="greeting-subtitle">NEXAR do‘koniga xush kelibsiz</p>
       </div>
-      <span class="online-dot" title="Online"></span>
+      <div class="avatar-frame">
+        <div class="avatar" id="userAvatar">N</div>
+        <span class="online-dot" title="Online"></span>
+      </div>
     </section>
 
     <section class="balance-card">
