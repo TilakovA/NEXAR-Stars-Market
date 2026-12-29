@@ -807,7 +807,7 @@
         setText("noticeTitle", "⛔ Texnik xizmat");
         setText(
           "noticeMessage",
-          "Market vaqtincha texnik xizmatda. Xizmatlar tez orada qayta ishga tushadi."
+          maintenance || "Market vaqtincha texnik xizmatda. Xizmatlar tez orada qayta ishga tushadi."
         );
       } else if (maintenance) {
         setText("noticeTitle", "📢 Muhim xabar");

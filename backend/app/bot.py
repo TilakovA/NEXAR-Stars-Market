@@ -35,22 +35,29 @@ class MaintenanceMiddleware(BaseMiddleware):
     async def __call__(self, handler, event, data):
         user = getattr(event, "from_user", None)
 
-        # Administratorlar botni boshqarishda davom etadi.
         if user and not is_admin(user.id):
             async with SessionLocal() as session:
                 result = await session.execute(
                     select(AdminSetting).where(
-                        AdminSetting.key == "maintenance_mode"
+                        AdminSetting.key.in_([
+                            "maintenance_mode",
+                            "maintenance_notice",
+                        ])
                     )
                 )
-                row = result.scalar_one_or_none()
+                rows = {
+                    row.key: row.value
+                    for row in result.scalars().all()
+                }
 
-            if row and row.value.strip().lower() == "true":
-                notice = (
-                    "🛠 NEXAR STARS MARKET texnik xizmatda.\n\n"
-                    "Xizmatlar vaqtincha to'xtatilgan. "
-                    "Iltimos, keyinroq qayta urinib ko'ring."
-                )
+            if rows.get("maintenance_mode", "").strip().lower() == "true":
+                notice = rows.get("maintenance_notice", "").strip()
+                if not notice:
+                    notice = (
+                        "🛠 NEXAR STARS MARKET texnik xizmatda.\n\n"
+                        "Xizmatlar vaqtincha to'xtatilgan. "
+                        "Iltimos, keyinroq qayta urinib ko'ring."
+                    )
 
                 if event.__class__.__name__ == "CallbackQuery":
                     await event.answer(notice, show_alert=True)

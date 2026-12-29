@@ -11,3 +11,45 @@ venv/
 # Runtime
 *.log
 .pytest_cache/
+
+
+# ===== NEXAR SECURITY =====
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+**/.env
+**/.env.*
+!**/.env.example
+
+# Private credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.tfstate
+*.tfstate.*
+
+**/credentials.json
+**/service-account*.json
+**/id_rsa
+**/id_ed25519
+
+# Local security system
+.nexar-security/
+security-check.sh
+
+# ===== LOCAL DEVELOPMENT HELPERS =====
+/add_customer_features.py
+/add_maintenance_mode.py
+/add_subscription.py
+/finish_settings_stats.py
+/fix_customer_features.py
+*.bak
+*.backup
+*.security-backup
+*.hardening-backup

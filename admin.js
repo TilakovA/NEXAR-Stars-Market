@@ -957,18 +957,24 @@ $("settingsForm").addEventListener("submit", async event => {
         maintenance_notice: $("settingMaintenance").value.trim()
     };
 
+    const submitButton = event.currentTarget.querySelector(
+        'button[type="submit"]'
+    );
+
+    setLoading(submitButton, true, "Saqlanmoqda...");
+
     try {
-        for (const [key, value] of Object.entries(settings)) {
-            await api(`/settings/${key}`, {
-                method: "PUT",
-                body: JSON.stringify({ value })
-            });
-        }
+        await api("/settings", {
+            method: "PUT",
+            body: JSON.stringify({ settings })
+        });
 
         applyPanelTitle(settings.panel_title);
         showToast("Sozlamalar saqlandi.");
     } catch (error) {
         handleError(error);
+    } finally {
+        setLoading(submitButton, false);
     }
 });
 

@@ -81,20 +81,30 @@ async def maintenance_guard(request: Request, call_next):
         async with SessionLocal() as session:
             result = await session.execute(
                 select(AdminSetting).where(
-                    AdminSetting.key == "maintenance_mode"
+                    AdminSetting.key.in_([
+                        "maintenance_mode",
+                        "maintenance_notice",
+                    ])
                 )
             )
-            row = result.scalar_one_or_none()
+            rows = {
+                row.key: row.value
+                for row in result.scalars().all()
+            }
 
-        if row and row.value.strip().lower() == "true":
+        if rows.get("maintenance_mode", "").strip().lower() == "true":
+            notice = rows.get("maintenance_notice", "").strip()
+            if not notice:
+                notice = (
+                    "NEXAR STARS MARKET vaqtincha texnik xizmatda. "
+                    "Iltimos, keyinroq qayta urinib ko'ring."
+                )
+
             return JSONResponse(
                 status_code=503,
                 content={
                     "maintenance": True,
-                    "detail": (
-                        "NEXAR STARS MARKET vaqtincha texnik xizmatda. "
-                        "Iltimos, keyinroq qayta urinib ko'ring."
-                    ),
+                    "detail": notice,
                 },
             )
 

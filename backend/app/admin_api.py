@@ -1,5 +1,6 @@
 
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 from typing import Optional
 import asyncio
 import json
@@ -38,6 +39,21 @@ from .rate_limit import RateLimiter
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 settings = get_settings()
+
+TASHKENT_TZ = ZoneInfo("Asia/Tashkent")
+
+
+def tashkent_day_bounds(day):
+    """Toshkentdagi bir kunning UTC boshlanishi va tugashini qaytaradi."""
+    local_start = datetime.combine(
+        day, datetime.min.time(), tzinfo=TASHKENT_TZ
+    )
+    local_end = local_start + timedelta(days=1)
+
+    return (
+        local_start.astimezone(timezone.utc),
+        local_end.astimezone(timezone.utc),
+    )
 
 # Har bir admin uchun so'rov va ommaviy xabar limitlari.
 admin_rate_limit = RateLimiter(120, 60)
@@ -102,6 +118,10 @@ class SettingUpdate(BaseModel):
     value: str = Field(max_length=2000)
 
 
+class SettingsBatchUpdate(BaseModel):
+    settings: dict[str, str]
+
+
 async def write_audit(
     db: AsyncSession,
     admin_id: int,
@@ -129,11 +149,14 @@ async def admin_dashboard(
     cancelled = (await db.execute(select(func.count(Order.id)).where(Order.status == "cancelled"))).scalar_one()
     revenue = (await db.execute(select(func.coalesce(func.sum(Order.amount_uzs), 0)).where(Order.status == "completed"))).scalar_one()
 
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(TASHKENT_TZ).date()
+    today_start, today_end = tashkent_day_bounds(today)
+
     today_revenue = (await db.execute(
         select(func.coalesce(func.sum(Order.amount_uzs), 0)).where(
             Order.status == "completed",
-            func.date(Order.created_at) == today,
+            Order.created_at >= today_start,
+            Order.created_at < today_end,
         )
     )).scalar_one()
 
@@ -383,42 +406,98 @@ async def admin_statistics(
     admin_id: int = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    now = datetime.now(timezone.utc)
-    today = now.date()
-    month_start = today.replace(day=1)
+    today = datetime.now(TASHKENT_TZ).date()
+    today_start, today_end = tashkent_day_bounds(today)
 
     daily = (await db.execute(
-        select(func.count(Order.id), func.coalesce(func.sum(Order.amount_uzs), 0)).where(
-            Order.status == "completed", func.date(Order.created_at) == today
+        select(
+            func.count(Order.id),
+            func.coalesce(func.sum(Order.amount_uzs), 0),
+        ).where(
+            Order.status == "completed",
+            Order.created_at >= today_start,
+            Order.created_at < today_end,
         )
     )).one()
 
+    month_start_local = datetime.combine(
+        today.replace(day=1),
+        datetime.min.time(),
+        tzinfo=TASHKENT_TZ,
+    )
+
+    if today.month == 12:
+        next_month_local = month_start_local.replace(
+            year=today.year + 1, month=1
+        )
+    else:
+        next_month_local = month_start_local.replace(
+            month=today.month + 1
+        )
+
+    month_start_utc = month_start_local.astimezone(timezone.utc)
+    next_month_utc = next_month_local.astimezone(timezone.utc)
+
     monthly = (await db.execute(
-        select(func.count(Order.id), func.coalesce(func.sum(Order.amount_uzs), 0)).where(
+        select(
+            func.count(Order.id),
+            func.coalesce(func.sum(Order.amount_uzs), 0),
+        ).where(
             Order.status == "completed",
-            Order.created_at >= datetime(month_start.year, month_start.month, 1, tzinfo=timezone.utc),
+            Order.created_at >= month_start_utc,
+            Order.created_at < next_month_utc,
         )
     )).one()
 
     products = (await db.execute(
-        select(Order.product, func.count(Order.id), func.coalesce(func.sum(Order.amount_uzs), 0))
-        .where(Order.status == "completed").group_by(Order.product)
+        select(
+            Order.product,
+            func.count(Order.id),
+            func.coalesce(func.sum(Order.amount_uzs), 0),
+        )
+        .where(Order.status == "completed")
+        .group_by(Order.product)
     )).all()
 
     last_days = []
     for offset in range(6, -1, -1):
         day = today - timedelta(days=offset)
+        day_start, day_end = tashkent_day_bounds(day)
+
         row = (await db.execute(
-            select(func.count(Order.id), func.coalesce(func.sum(Order.amount_uzs), 0)).where(
-                Order.status == "completed", func.date(Order.created_at) == day
+            select(
+                func.count(Order.id),
+                func.coalesce(func.sum(Order.amount_uzs), 0),
+            ).where(
+                Order.status == "completed",
+                Order.created_at >= day_start,
+                Order.created_at < day_end,
             )
         )).one()
-        last_days.append({"date": day.isoformat(), "orders": row[0], "revenue": int(row[1] or 0)})
+
+        last_days.append({
+            "date": day.isoformat(),
+            "orders": row[0],
+            "revenue": int(row[1] or 0),
+        })
 
     return {
-        "daily": {"orders": daily[0], "revenue": int(daily[1] or 0)},
-        "monthly": {"orders": monthly[0], "revenue": int(monthly[1] or 0)},
-        "products": [{"product": row[0], "orders": row[1], "revenue": int(row[2] or 0)} for row in products],
+        "daily": {
+            "orders": daily[0],
+            "revenue": int(daily[1] or 0),
+        },
+        "monthly": {
+            "orders": monthly[0],
+            "revenue": int(monthly[1] or 0),
+        },
+        "products": [
+            {
+                "product": row[0],
+                "orders": row[1],
+                "revenue": int(row[2] or 0),
+            }
+            for row in products
+        ],
         "last_7_days": last_days,
     }
 
@@ -790,7 +869,11 @@ async def get_admin_settings(
     admin_id: int = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    rows = (await db.execute(select(AdminSetting).order_by(AdminSetting.key))).scalars().all()
+    rows = (
+        await db.execute(
+            select(AdminSetting).order_by(AdminSetting.key)
+        )
+    ).scalars().all()
 
     return {
         "admin_id": admin_id,
@@ -802,6 +885,115 @@ async def get_admin_settings(
     }
 
 
+def normalize_admin_setting(key: str, raw_value: str) -> str:
+    allowed_keys = {
+        "panel_title",
+        "support_username",
+        "maintenance_notice",
+        "maintenance_mode",
+    }
+
+    if key not in allowed_keys:
+        raise HTTPException(
+            status_code=400,
+            detail="Bu sozlamani o‘zgartirish mumkin emas.",
+        )
+
+    value = raw_value.strip()
+
+    if key == "panel_title":
+        if len(value) > 50:
+            raise HTTPException(
+                status_code=400,
+                detail="Panel nomi 50 belgidan oshmasin.",
+            )
+
+    elif key == "support_username":
+        value = value.lstrip("@")
+        if value and not re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9_]{4,31}", value
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Support username noto‘g‘ri.",
+            )
+
+    elif key == "maintenance_notice":
+        if len(value) > 1000:
+            raise HTTPException(
+                status_code=400,
+                detail="Xabar 1000 belgidan oshmasin.",
+            )
+
+    elif key == "maintenance_mode":
+        value = value.lower()
+        if value not in {"true", "false"}:
+            raise HTTPException(
+                status_code=400,
+                detail="Texnik xizmat holati noto'g'ri.",
+            )
+
+    return value
+
+
+@router.put("/settings")
+async def update_admin_settings(
+    payload: SettingsBatchUpdate,
+    admin_id: int = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    if not payload.settings:
+        raise HTTPException(
+            status_code=400,
+            detail="Saqlash uchun sozlamalar yuborilmadi.",
+        )
+
+    # Avval barcha qiymatlar tekshiriladi.
+    normalized = {
+        key: normalize_admin_setting(key, value)
+        for key, value in payload.settings.items()
+    }
+
+    try:
+        rows = (
+            await db.execute(
+                select(AdminSetting).where(
+                    AdminSetting.key.in_(list(normalized))
+                )
+            )
+        ).scalars().all()
+
+        existing = {row.key: row for row in rows}
+
+        for key, value in normalized.items():
+            row = existing.get(key)
+
+            if row is None:
+                db.add(AdminSetting(key=key, value=value))
+            else:
+                row.value = value
+
+            await write_audit(
+                db,
+                admin_id,
+                "setting_updated",
+                "settings",
+                f"{key} updated",
+            )
+
+        # Barcha sozlamalar va audit yozuvlari bitta commitda saqlanadi.
+        await db.commit()
+
+    except Exception:
+        await db.rollback()
+        raise
+
+    return {
+        "success": True,
+        "settings": normalized,
+    }
+
+
 @router.put("/settings/{key}")
 async def update_admin_setting(
     key: str,
@@ -809,40 +1001,31 @@ async def update_admin_setting(
     admin_id: int = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    allowed_keys = {"panel_title", "support_username", "maintenance_notice", "maintenance_mode"}
-    if key not in allowed_keys:
-        raise HTTPException(status_code=400, detail="Bu sozlamani o‘zgartirish mumkin emas.")
+    value = normalize_admin_setting(key, payload.value)
 
-    value = payload.value.strip()
+    try:
+        row = (
+            await db.execute(
+                select(AdminSetting).where(AdminSetting.key == key)
+            )
+        ).scalar_one_or_none()
 
-    if key == "panel_title":
-        if len(value) > 50:
-            raise HTTPException(status_code=400, detail="Panel nomi 50 belgidan oshmasin.")
+        if row is None:
+            db.add(AdminSetting(key=key, value=value))
+        else:
+            row.value = value
 
-    elif key == "support_username":
-        value = value.lstrip("@")
-        if value and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", value):
-            raise HTTPException(status_code=400, detail="Support username noto‘g‘ri.")
+        await write_audit(
+            db,
+            admin_id,
+            "setting_updated",
+            "settings",
+            f"{key} updated",
+        )
+        await db.commit()
 
-    elif key == "maintenance_notice":
-        if len(value) > 1000:
-            raise HTTPException(status_code=400, detail="Xabar 1000 belgidan oshmasin.")
-
-    elif key == "maintenance_mode":
-        value = value.lower()
-        if value not in {"true", "false"}:
-            raise HTTPException(status_code=400, detail="Texnik xizmat holati noto'g'ri.")
-
-    row = (await db.execute(
-        select(AdminSetting).where(AdminSetting.key == key)
-    )).scalar_one_or_none()
-
-    if row is None:
-        db.add(AdminSetting(key=key, value=value))
-    else:
-        row.value = value
-
-    await write_audit(db, admin_id, "setting_updated", "settings", f"{key} updated")
-    await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
 
     return {"success": True, "key": key, "value": value}
