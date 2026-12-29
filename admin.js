@@ -543,7 +543,7 @@ async function loadCatalog() {
         allGifts = Array.isArray(data.gifts) ? data.gifts : [];
         renderGifts();
     } catch (error) {
-        $("giftCatalogList").innerHTML = emptyRow(6, "Katalogni yuklab bo‘lmadi.");
+        $("giftCatalogList").innerHTML = emptyRow(5, "Katalogni yuklab bo‘lmadi.");
         handleError(error);
     }
 }
@@ -552,7 +552,7 @@ function renderGifts() {
     const body = $("giftCatalogList");
 
     if (!allGifts.length) {
-        body.innerHTML = emptyRow(6, "Hozircha Gift qo‘shilmagan.");
+        body.innerHTML = emptyRow(5, "Hozircha Gift qo‘shilmagan.");
         return;
     }
 
@@ -561,7 +561,6 @@ function renderGifts() {
             <td><strong>${escapeHTML(gift.name)}</strong></td>
             <td>${escapeHTML(gift.telegram_id || "—")}</td>
             <td>${money(gift.price_uzs)}</td>
-            <td>${Number(gift.price_stars || 0)} ⭐</td>
             <td>
                 ${gift.active && Number(gift.price_uzs) > 0
                     ? '<span class="status active">Faol</span>'
@@ -625,12 +624,9 @@ $("giftCatalogForm").addEventListener("submit", async event => {
     const name = $("newGiftName").value.trim();
     const telegram_id = $("newGiftTelegramId").value.trim() || null;
     const price_uzs = Number($("newGiftPrice").value);
-    const price_stars = Number($("newGiftStarsPrice").value);
 
     if (!name || !Number.isInteger(price_uzs) ||
-        price_uzs < 0 || price_uzs > 1000000000 ||
-        !Number.isInteger(price_stars) ||
-        price_stars < 0 || price_stars > 1000000) {
+        price_uzs < 0 || price_uzs > 1000000000) {
         showToast("Gift ma’lumotlarini to‘g‘ri kiriting.", "error");
         return;
     }
@@ -642,7 +638,7 @@ $("giftCatalogForm").addEventListener("submit", async event => {
 
         await api("/catalog/gifts", {
             method: "POST",
-            body: JSON.stringify({ name, telegram_id, price_uzs, price_stars })
+            body: JSON.stringify({ name, telegram_id, price_uzs })
         });
 
         $("giftCatalogForm").reset();
@@ -687,7 +683,6 @@ $("giftCatalogList").addEventListener("click", async event => {
                     name: gift.name,
                     telegram_id: gift.telegram_id || null,
                     price_uzs: Number(gift.price_uzs),
-                    price_stars: Number(gift.price_stars || 0),
                     active
                 })
             });
@@ -708,19 +703,10 @@ $("giftCatalogList").addEventListener("click", async event => {
             const priceInput = prompt("Gift narxi (UZS):", gift.price_uzs);
             if (priceInput === null) return;
 
-            const starsInput = prompt(
-                "Telegram Stars narxi:",
-                Number(gift.price_stars || 0)
-            );
-            if (starsInput === null) return;
-
             const price_uzs = Number(priceInput);
-            const price_stars = Number(starsInput);
 
             if (!name.trim() || !Number.isInteger(price_uzs) ||
-                price_uzs < 0 || price_uzs > 1000000000 ||
-                !Number.isInteger(price_stars) ||
-                price_stars < 0 || price_stars > 1000000) {
+                price_uzs < 0 || price_uzs > 1000000000) {
                 showToast("Gift ma’lumotlarini to‘g‘ri kiriting.", "error");
                 return;
             }
@@ -731,7 +717,6 @@ $("giftCatalogList").addEventListener("click", async event => {
                     name: name.trim(),
                     telegram_id: telegram_id.trim() || null,
                     price_uzs,
-                    price_stars,
                     active: Boolean(gift.active)
                 })
             });

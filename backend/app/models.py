@@ -104,57 +104,6 @@ class Order(Base):
         nullable=True,
     )
 
-    # Gift avtomatlashtirish va to'lov ma'lumotlari
-    gift_telegram_id: Mapped[str | None] = mapped_column(
-        String(128),
-        nullable=True,
-    )
-
-    recipient_telegram_id: Mapped[int | None] = mapped_column(
-        BigInteger,
-        nullable=True,
-    )
-
-    amount_stars: Mapped[int | None] = mapped_column(
-        Integer,
-        nullable=True,
-    )
-
-    payment_payload: Mapped[str | None] = mapped_column(
-        String(128),
-        nullable=True,
-    )
-
-    payment_charge_id: Mapped[str | None] = mapped_column(
-        String(128),
-        nullable=True,
-    )
-
-    recipient_token_hash: Mapped[str | None] = mapped_column(
-        String(64),
-        nullable=True,
-    )
-
-    delivery_status: Mapped[str] = mapped_column(
-        String(24),
-        default="not_applicable",
-    )
-
-    delivery_error: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-    )
-
-    paid_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
-        nullable=True,
-    )
-
-    delivered_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
-        nullable=True,
-    )
-
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utcnow,

@@ -6,7 +6,6 @@ import re
 
 from aiogram import BaseMiddleware, Bot, Dispatcher
 from aiogram.filters import Command
-from aiogram.filters.command import CommandObject
 from aiogram.types import (
     Message,
     CallbackQuery,
@@ -15,7 +14,6 @@ from aiogram.types import (
     WebAppInfo,
     BotCommand,
     BotCommandScopeAllPrivateChats,
-    PreCheckoutQuery,
 )
 
 from sqlalchemy import select, func, update
@@ -23,13 +21,6 @@ from sqlalchemy import select, func, update
 from .config import get_settings
 from .database import SessionLocal, init_db
 from .models import User, Order, UserAdminState, AdminSetting
-
-from .gift_automation import (
-    claim_recipient,
-    send_gift_invoice,
-    confirm_gift_payment,
-    deliver_paid_gift,
-)
 
 
 logging.basicConfig(level=logging.INFO)
@@ -42,15 +33,6 @@ dp = Dispatcher()
 
 class MaintenanceMiddleware(BaseMiddleware):
     async def __call__(self, handler, event, data):
-        # To'lov tasdig'i maintenance rejimida ham albatta qayta ishlanishi kerak.
-        if getattr(event, "successful_payment", None):
-            return await handler(event, data)
-
-        # Avval boshlangan Gift buyurtmalarini yakunlashga ruxsat beramiz.
-        event_text = (getattr(event, "text", "") or "").strip()
-        if event_text.startswith("/start giftclaim_") or event_text.startswith("/giftpay"):
-            return await handler(event, data)
-
         user = getattr(event, "from_user", None)
 
         if user and not is_admin(user.id):
@@ -483,7 +465,7 @@ async def send_subscription_required(message: Message):
 # /START
 # ==========================================
 @dp.message(Command("start"))
-async def start(message: Message, command: CommandObject):
+async def start(message: Message):
     if message.chat.type != "private":
         await message.answer(
             "Do‘konni ochish uchun botga "
@@ -497,54 +479,6 @@ async def start(message: Message, command: CommandObject):
     if await reject_if_blocked(message):
         return
 
-    # Gift oluvchini kanal obunasidan oldin tasdiqlaymiz.
-    start_arg = (command.args or "").strip()
-    if start_arg.startswith("giftclaim_"):
-        token = start_arg[len("giftclaim_"):]
-
-        async with SessionLocal() as session:
-            order_id = await claim_recipient(
-                session,
-                token,
-                message.from_user.id,
-                message.from_user.username,
-            )
-
-        if order_id is None:
-            await message.answer(
-                "❌ Bu sovg‘a havolasi yaroqsiz, muddati tugagan "
-                "yoki avval ishlatilgan."
-            )
-            return
-
-        await message.answer(
-            "🎁 <b>Sovg‘a oluvchi tasdiqlandi!</b>\n\n"
-            "Endi xaridorga Telegram Stars orqali to‘lov invoice'i yuboriladi. "
-            "To‘lov tasdiqlangach sovg‘a avtomatik yetkaziladi.",
-            parse_mode="HTML",
-        )
-
-        try:
-            async with SessionLocal() as session:
-                sent = await send_gift_invoice(
-                    message.bot,
-                    session,
-                    order_id,
-                )
-
-            if not sent:
-                await message.answer(
-                    "⚠️ Buyurtma topilmadi yoki invoice yuborish uchun "
-                    "ma’lumotlar tayyor emas. Market yordam xizmatiga murojaat qiling."
-                )
-        except Exception:
-            logging.exception("Gift invoice yuborishda xato: order=%s", order_id)
-            await message.answer(
-                "⚠️ Xaridorga invoice yuborishda vaqtinchalik xato yuz berdi. "
-                "Yordam xizmatiga murojaat qiling."
-            )
-        return
-
     if not await is_subscribed(message.bot, message.from_user.id):
         await send_subscription_required(message)
         return
@@ -553,80 +487,6 @@ async def start(message: Message, command: CommandObject):
 
 
 # ==========================================
-
-# ==========================================
-# GIFT INVOICE — XAVFSIZ QAYTA YUBORISH
-# ==========================================
-
-@dp.message(Command("giftpay"))
-async def giftpay_command(message: Message, command: CommandObject):
-    """Invoice'ni faqat buyurtma egasiga qayta yuboradi."""
-    if not message.from_user or message.chat.type != "private":
-        return
-
-    raw_order_id = (command.args or "").strip()
-
-    if not raw_order_id.isdigit():
-        await message.answer("Buyurtma raqamini kiriting: /giftpay 123")
-        return
-
-    order_id = int(raw_order_id)
-
-    try:
-        async with SessionLocal() as session:
-            result = await session.execute(
-                select(Order, User)
-                .join(User, User.id == Order.user_id)
-                .where(
-                    Order.id == order_id,
-                    User.telegram_id == message.from_user.id,
-                )
-            )
-            row = result.first()
-
-            if row is None:
-                await message.answer(
-                    "❌ Bunday buyurtma topilmadi yoki u Sizga tegishli emas."
-                )
-                return
-
-            order, buyer = row
-
-            if (
-                order.product != "gift"
-                or order.status != "pending_payment"
-                or not order.recipient_telegram_id
-            ):
-                await message.answer(
-                    "⚠️ Bu buyurtma uchun invoice yuborish hozir mumkin emas."
-                )
-                return
-
-            sent = await send_gift_invoice(
-                message.bot,
-                session,
-                order_id,
-            )
-
-        if sent:
-            await message.answer(
-                f"✅ Buyurtma #{order_id} uchun to‘lov invoice'i yuborildi."
-            )
-        else:
-            await message.answer(
-                "⚠️ Invoice yuborilmadi. Buyurtma holatini tekshiring."
-            )
-
-    except Exception:
-        logging.exception(
-            "Gift invoice qayta yuborishda xato: order=%s",
-            order_id,
-        )
-        await message.answer(
-            "⚠️ Invoice yuborishda xatolik yuz berdi. Keyinroq urinib ko‘ring."
-        )
-
-
 # OBUNANI TEKSHIRISH
 # ==========================================
 @dp.callback_query(lambda c: c.data == "subscription:check")
@@ -645,143 +505,6 @@ async def check_subscription(callback: CallbackQuery):
             "🎉 Tabriklaymiz! Obunangiz tasdiqlandi."
         )
         await send_market_welcome(callback.message)
-
-
-
-
-# ==========================================
-# TELEGRAM STARS — GIFT PAYMENTS
-# ==========================================
-
-@dp.pre_checkout_query()
-async def gift_pre_checkout(query: PreCheckoutQuery):
-    """Telegram checkout bosqichida buyurtma va summani tekshiradi."""
-    try:
-        async with SessionLocal() as session:
-            result = await session.execute(
-                select(Order, User)
-                .join(User, User.id == Order.user_id)
-                .where(
-                    Order.payment_payload == query.invoice_payload,
-                    User.telegram_id == query.from_user.id,
-                )
-            )
-            row = result.first()
-
-            valid = False
-            if row:
-                order, buyer = row
-                valid = bool(
-                    order.product == "gift"
-                    and order.status == "pending_payment"
-                    and order.delivery_status == "not_applicable"
-                    and order.amount_stars == query.total_amount
-                    and query.currency == "XTR"
-                    and order.recipient_telegram_id
-                    and order.gift_telegram_id
-                )
-
-        if valid:
-            await query.answer(ok=True)
-        else:
-            await query.answer(
-                ok=False,
-                error_message="Buyurtma yoki to‘lov ma’lumotlari yaroqsiz. "
-                              "Marketdan yangi buyurtma yarating.",
-            )
-    except Exception:
-        logging.exception("Gift pre-checkout tekshiruvida xato.")
-        await query.answer(
-            ok=False,
-            error_message="To‘lovni tekshirishda xatolik. Keyinroq urinib ko‘ring.",
-        )
-
-
-@dp.message(lambda message: bool(message.successful_payment))
-async def gift_successful_payment(message: Message):
-    """Faqat Telegram tasdiqlagan to‘lovdan keyin sovg‘ani yetkazadi."""
-    if not message.from_user or not message.successful_payment:
-        return
-
-    payment = message.successful_payment
-
-    try:
-        async with SessionLocal() as session:
-            order_id = await confirm_gift_payment(
-                session,
-                buyer_telegram_id=message.from_user.id,
-                payload=payment.invoice_payload,
-                currency=payment.currency,
-                total_amount=payment.total_amount,
-                charge_id=payment.telegram_payment_charge_id,
-            )
-
-        if order_id is None:
-            await message.answer(
-                "⚠️ To‘lov xabari olindi, lekin buyurtmani avtomatik "
-                "tasdiqlash amalga oshmadi. Iltimos, yordam xizmatiga murojaat qiling."
-            )
-            return
-
-        async with SessionLocal() as session:
-            delivered = await deliver_paid_gift(
-                message.bot,
-                session,
-                order_id,
-            )
-
-        async with SessionLocal() as session:
-            result = await session.execute(
-                select(Order).where(Order.id == order_id)
-            )
-            order = result.scalar_one_or_none()
-            recipient_id = order.recipient_telegram_id if order else None
-            final_status = order.status if order else None
-            final_delivery_status = (
-                order.delivery_status if order else None
-            )
-
-        if delivered or final_delivery_status == "delivered":
-            await message.answer(
-                f"🎉 <b>To‘lov muvaffaqiyatli!</b>\n\n"
-                f"🎁 Buyurtma #{order_id} sovg‘asi oluvchiga yuborilgan.\n"
-                "Xaridingiz uchun rahmat!",
-                parse_mode="HTML",
-            )
-        elif final_delivery_status == "failed":
-            await message.answer(
-                f"✅ To‘lov qabul qilindi. Buyurtma #{order_id}.\n\n"
-                "⚠️ Telegram sovg‘ani yuborishni rad etdi. "
-                "Buyurtma avtomatik qayta yuborilmaydi; "
-                "yordam xizmati holatni tekshiradi."
-            )
-        else:
-            await message.answer(
-                f"✅ To‘lov qabul qilindi. Buyurtma #{order_id}.\n\n"
-                "⚠️ Sovg‘ani yetkazish holati hali tasdiqlanmadi. "
-                "Xavfsizlik uchun sovg‘a avtomatik qayta yuborilmaydi; "
-                "yordam xizmati holatni tekshiradi."
-            )
-
-        if delivered and recipient_id:
-            try:
-                await message.bot.send_message(
-                    recipient_id,
-                    "🎁 Sizga NEXAR Stars Market orqali Telegram sovg‘asi yuborildi! "
-                    "Telegram sovg‘alar bo‘limini tekshiring.",
-                )
-            except Exception:
-                logging.exception(
-                    "Gift oluvchiga xabar yuborilmadi: order=%s",
-                    order_id,
-                )
-
-    except Exception:
-        logging.exception("Gift successful_payment ishlovida xato.")
-        await message.answer(
-            "⚠️ To‘lov xabari olindi, ammo avtomatik ishlovda xatolik yuz berdi. "
-            "Buyurtmangizni tekshirish uchun yordam xizmatiga murojaat qiling."
-        )
 
 
 @dp.message(Command("help"))
