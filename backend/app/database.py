@@ -70,6 +70,56 @@ async def init_db() -> None:
             Base.metadata.create_all
         )
 
+        # Gift avtomatlashtirish uchun idempotent migratsiya.
+        # Eski buyurtmalar va ma'lumotlar o'chirilmaydi.
+        order_columns = [
+            "gift_telegram_id VARCHAR(128)",
+            "recipient_telegram_id BIGINT",
+            "amount_stars INTEGER",
+            "payment_payload VARCHAR(128)",
+            "payment_charge_id VARCHAR(128)",
+            "recipient_token_hash VARCHAR(64)",
+            "delivery_status VARCHAR(24) NOT NULL DEFAULT 'not_applicable'",
+            "delivery_error TEXT",
+            "paid_at TIMESTAMPTZ",
+            "delivered_at TIMESTAMPTZ",
+        ]
+
+        for column in order_columns:
+            await connection.execute(
+                text(
+                    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS "
+                    + column
+                )
+            )
+
+        await connection.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "ux_orders_payment_payload "
+                "ON orders (payment_payload) "
+                "WHERE payment_payload IS NOT NULL"
+            )
+        )
+
+        await connection.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "ux_orders_payment_charge_id "
+                "ON orders (payment_charge_id) "
+                "WHERE payment_charge_id IS NOT NULL"
+            )
+        )
+
+        await connection.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "ux_orders_recipient_token_hash "
+                "ON orders (recipient_token_hash) "
+                "WHERE recipient_token_hash IS NOT NULL"
+            )
+        )
+
     # Bitta to'lov ikki marta yozilmasin (external_id bo'sh bo'lishi mumkin).
     # create_all mavjud jadvalni o'zgartirmaydi, shuning uchun alohida.
     try:

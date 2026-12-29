@@ -1066,6 +1066,161 @@
     return result.length <= 128 ? result : "";
   }
 
+
+  function showGiftRecipientLink(result) {
+    const link = String(result?.recipient_link || "").trim();
+
+    if (!/^https:\/\/t\.me\/[A-Za-z0-9_?=&-]+$/.test(link)) {
+      showToast("Buyurtma yaratildi, lekin havola noto‘g‘ri.");
+      return;
+    }
+
+    document.getElementById("nexarGiftLinkDialog")?.remove();
+
+    if (!document.getElementById("nexarGiftLinkStyle")) {
+      const style = document.createElement("style");
+      style.id = "nexarGiftLinkStyle";
+      style.textContent = `
+        .nexar-gift-overlay {
+          position:fixed; inset:0; z-index:1000;
+          display:grid; place-items:center; padding:18px;
+          background:rgba(10,20,38,.75); backdrop-filter:blur(8px);
+        }
+        .nexar-gift-card {
+          width:min(100%,390px); padding:25px 20px;
+          border:1px solid rgba(255,255,255,.8); border-radius:25px;
+          background:linear-gradient(145deg,#f9fbff,#e9f0fc);
+          color:#17233b; box-shadow:0 24px 70px #0004;
+          text-align:center;
+        }
+        .nexar-gift-card h2 { margin:0 0 10px; font-size:20px; }
+        .nexar-gift-card p {
+          color:#66758e; font-size:13px; line-height:1.55;
+          margin:0 0 16px;
+        }
+        .nexar-gift-link {
+          box-sizing:border-box; width:100%; height:45px;
+          padding:0 11px; border:1px solid #d5dfef;
+          border-radius:12px; background:white;
+          color:#263e66; font-size:12px;
+        }
+        .nexar-gift-actions {
+          display:grid; grid-template-columns:1fr 1fr;
+          gap:9px; margin-top:14px;
+        }
+        .nexar-gift-actions button {
+          min-height:45px; border:0; border-radius:13px;
+          padding:9px; font-weight:700; font-size:12px;
+        }
+        .nexar-gift-copy { background:#dce9fc; color:#244d7e; }
+        .nexar-gift-share { background:#1d3456; color:white; }
+        .nexar-gift-close {
+          width:100%; margin-top:9px; background:transparent;
+          color:#75829a; border:0; padding:10px;
+        }
+        body.dark .nexar-gift-card {
+          background:linear-gradient(145deg,#263a58,#1a2b45);
+          color:#edf3ff; border-color:#405575;
+        }
+        body.dark .nexar-gift-link {
+          background:#172943; color:white; border-color:#405575;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    const overlay = document.createElement("div");
+    overlay.id = "nexarGiftLinkDialog";
+    overlay.className = "nexar-gift-overlay";
+
+    const card = document.createElement("section");
+    card.className = "nexar-gift-card";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
+
+    const title = document.createElement("h2");
+    title.textContent = "🎁 Sovg‘a oluvchini tasdiqlang";
+
+    const description = document.createElement("p");
+    description.textContent =
+      "Buyurtma #" + result.id +
+      " yaratildi. Havolani aynan sovg‘a oluvchiga yuboring. " +
+      "Telegram username’i tekshiriladi.";
+
+    const input = document.createElement("input");
+    input.className = "nexar-gift-link";
+    input.readOnly = true;
+    input.value = link;
+    input.setAttribute("aria-label", "Sovg‘a oluvchi havolasi");
+
+    const actions = document.createElement("div");
+    actions.className = "nexar-gift-actions";
+
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "nexar-gift-copy";
+    copyButton.textContent = "Havolani nusxalash";
+
+    const shareButton = document.createElement("button");
+    shareButton.type = "button";
+    shareButton.className = "nexar-gift-share";
+    shareButton.textContent = "Ulashish";
+
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "nexar-gift-close";
+    closeButton.textContent = "Yopish";
+
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(link);
+        copyButton.textContent = "Nusxalandi ✓";
+      } catch {
+        input.focus();
+        input.select();
+        showToast("Havolani belgilang va nusxalang.");
+      }
+    });
+
+    shareButton.addEventListener("click", async () => {
+      const shareText = "Sizga Telegram sovg‘asi yuborish uchun havola.";
+
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: "NEXAR Stars Market — Telegram Gift",
+            text: shareText,
+            url: link
+          });
+        } else {
+          const shareUrl =
+            "https://t.me/share/url?url=" + encodeURIComponent(link) +
+            "&text=" + encodeURIComponent(shareText);
+
+          if (tg?.openTelegramLink) {
+            tg.openTelegramLink(shareUrl);
+          } else {
+            window.open(shareUrl, "_blank", "noopener,noreferrer");
+          }
+        }
+      } catch (error) {
+        if (error?.name !== "AbortError") {
+          showToast("Ulashib bo‘lmadi. Havolani nusxalang.");
+        }
+      }
+    });
+
+    closeButton.addEventListener("click", () => overlay.remove());
+    overlay.addEventListener("click", event => {
+      if (event.target === overlay) overlay.remove();
+    });
+
+    actions.append(copyButton, shareButton);
+    card.append(title, description, input, actions, closeButton);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+  }
+
   async function submitOrder(payload, successMessage) {
     const button = $("modalAction");
     let created = false;
@@ -1086,7 +1241,12 @@
 
       created = true;
       closeModal(true);
-      showToast(successMessage(result));
+
+      if (result.recipient_link) {
+        showGiftRecipientLink(result);
+      } else {
+        showToast(successMessage(result));
+      }
     } catch (error) {
       console.error("Order creation error:", error);
       showToast(getErrorMessage(error));
@@ -1190,8 +1350,21 @@
     // Server belgilarni Unicode bo'yicha sanaydi (emoji = 1 belgi).
     const length = [...giftType].length;
 
-    if (!(catalog?.gifts || []).some(x => String(x.id) === giftType && x.active && Number(x.price_uzs) > 0)) {
-      showToast("Sovg‘a turini kiriting (2–80 belgi).");
+    const selectedGift = (catalog?.gifts || []).find(
+      x => String(x.id) === giftType && x.active === true
+    );
+
+    if (!selectedGift || Number(selectedGift.price_uzs) <= 0) {
+      showToast("Sovg‘a turini tanlang.");
+      giftInput?.focus();
+      return;
+    }
+
+    if (
+      Number(selectedGift.price_stars) <= 0 ||
+      !String(selectedGift.telegram_id || "").trim()
+    ) {
+      showToast("Bu sovg‘a hali avtomatik yuborish uchun sozlanmagan.");
       giftInput?.focus();
       return;
     }

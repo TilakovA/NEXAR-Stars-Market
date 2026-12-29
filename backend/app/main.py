@@ -31,6 +31,12 @@ from .bot import (
 )
 from .telegram_profile import USERNAME_RE, fetch_profile
 
+from .gift_automation import (
+    create_recipient_token,
+    create_payment_payload,
+    build_recipient_link,
+)
+
 
 # ==========================================
 # APPLICATION LIFESPAN
@@ -409,18 +415,31 @@ async def catalog(
         for months in (1, 3, 6, 12)
     ]
 
-    active_gifts = [
-        {
+    active_gifts = []
+    for gift in config["gifts"]:
+        if gift.get("active") is not True:
+            continue
+
+        try:
+            price_uzs = int(gift.get("price_uzs", 0) or 0)
+            price_stars = int(gift.get("price_stars", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+
+        telegram_id = str(gift.get("telegram_id", "") or "").strip()
+
+        # Avtomatik yetkazib berishga tayyor bo'lmagan Gift ko'rsatilmaydi.
+        if price_uzs <= 0 or price_stars <= 0 or not telegram_id:
+            continue
+
+        active_gifts.append({
             "id": gift.get("id"),
             "name": gift.get("name"),
-            "telegram_id": gift.get("telegram_id"),
-            "price_uzs": int(gift.get("price_uzs", 0)),
+            "telegram_id": telegram_id,
+            "price_uzs": price_uzs,
+            "price_stars": price_stars,
             "active": True,
-        }
-        for gift in config["gifts"]
-        if gift.get("active") is True
-        and int(gift.get("price_uzs", 0) or 0) > 0
-    ]
+        })
 
     return {
         "currency": "UZS",
@@ -479,6 +498,12 @@ async def create_order(
     amount = 0
     status = "pending"
     note = None
+    gift_telegram_id = None
+    amount_stars = None
+    payment_payload = None
+    recipient_token = None
+    recipient_link = None
+    recipient_token_hash = None
 
     if payload.product == "stars":
         amount = payload.quantity * settings.stars_price_uzs
@@ -528,16 +553,60 @@ async def create_order(
             )
 
         amount = int(gift.get("price_uzs", 0) or 0)
+        amount_stars = int(gift.get("price_stars", 0) or 0)
+        gift_telegram_id = str(gift.get("telegram_id", "") or "").strip()
 
         if amount <= 0:
             raise HTTPException(
                 status_code=400,
-                detail="Tanlangan Gift narxi belgilanmagan.",
+                detail="Tanlangan Gift UZS narxi belgilanmagan.",
             )
 
+        if amount_stars <= 0 or not gift_telegram_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Gift Telegram ID yoki Stars narxi admin panelda belgilanmagan.",
+            )
+
+        # Admin kiritgan Gift ID Telegram katalogida mavjudligini tekshiramiz.
+        try:
+            available_gifts = await bot.get_available_gifts()
+            available_gift_ids = {
+                str(item.id) for item in available_gifts.gifts
+            }
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Telegram Gift katalogini tekshirib bo‘lmadi. Keyinroq urinib ko‘ring.",
+            ) from exc
+
+        if gift_telegram_id not in available_gift_ids:
+            raise HTTPException(
+                status_code=400,
+                detail="Tanlangan Telegram Gift ID mavjud emas yoki bot uchun yuborishga yaroqli emas.",
+            )
+
+        try:
+            bot_info = await bot.get_me()
+            if not bot_info.username:
+                raise ValueError("Bot username mavjud emas.")
+            recipient_token, recipient_token_hash = create_recipient_token()
+            recipient_link = build_recipient_link(
+                bot_info.username,
+                recipient_token,
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Gift havolasini yaratib bo‘lmadi. Keyinroq urinib ko‘ring.",
+            ) from exc
+
+        payment_payload = create_payment_payload()
+        status = "waiting_recipient"
+
         note = (
-            f"Gift turi: "
-            f"{gift.get('name', 'Telegram Gift')}."
+            f"Gift turi: {gift.get('name', 'Telegram Gift')}. "
+            f"To‘lov: {amount_stars} Telegram Stars."
         )
 
     elif payload.product == "boost":
@@ -555,6 +624,14 @@ async def create_order(
         amount_uzs=amount,
         status=status,
         note=note,
+        gift_telegram_id=gift_telegram_id,
+        amount_stars=amount_stars,
+        payment_payload=payment_payload,
+        recipient_token_hash=recipient_token_hash,
+        delivery_status=(
+            "not_applicable" if payload.product == "gift"
+            else "not_applicable"
+        ),
     )
 
     db.add(order)
@@ -581,6 +658,8 @@ async def create_order(
         "amount_uzs": order.amount_uzs,
         "status": order.status,
         "note": order.note,
+        "amount_stars": order.amount_stars,
+        "recipient_link": recipient_link,
     }
 
 
