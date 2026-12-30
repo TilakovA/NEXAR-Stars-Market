@@ -5,7 +5,7 @@ import html
 import re
 
 from aiogram import BaseMiddleware, Bot, Dispatcher
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
 from aiogram.types import (
     Message,
     CallbackQuery,
@@ -14,6 +14,8 @@ from aiogram.types import (
     WebAppInfo,
     BotCommand,
     BotCommandScopeAllPrivateChats,
+    LabeledPrice,
+    PreCheckoutQuery,
 )
 
 from sqlalchemy import select, func, update
@@ -505,6 +507,138 @@ async def check_subscription(callback: CallbackQuery):
             "🎉 Tabriklaymiz! Obunangiz tasdiqlandi."
         )
         await send_market_welcome(callback.message)
+
+
+# ==========================================
+# GIFT ID'LARI VA BOT STARS BALANSI (FAQAT ADMIN)
+# ==========================================
+
+STARS_TOPUP_MAX = 100000
+
+
+def is_private_admin(message: Message) -> bool:
+    return bool(
+        message.from_user
+        and message.chat.type == "private"
+        and is_admin(message.from_user.id)
+    )
+
+
+def stars_topup_payload(admin_id: int, amount: int) -> str:
+    return f"botstars:{admin_id}:{amount}"
+
+
+@dp.message(Command("gifts"))
+async def gifts_command(message: Message):
+    if not is_private_admin(message):
+        return
+
+    try:
+        available = await message.bot.get_available_gifts()
+        balance = await message.bot.get_my_star_balance()
+    except Exception:
+        logging.exception("Gift ro‘yxatini olishda xato.")
+        await message.answer(
+            "Telegramdan ro‘yxatni olib bo‘lmadi. Keyinroq urinib ko‘ring."
+        )
+        return
+
+    lines = [
+        f"⭐ Bot balansi: <b>{balance.amount}</b> Stars",
+        "ID ustiga bossangiz nusxalanadi. Uni admin paneldagi "
+        "Gift katalogiga kiriting.",
+        "",
+    ]
+
+    for gift in sorted(available.gifts, key=lambda item: item.star_count):
+        notes = []
+
+        if gift.upgrade_star_count is not None:
+            notes.append("upgrade bo‘ladi")
+        if gift.remaining_count is not None:
+            notes.append(f"qoldi: {gift.remaining_count}")
+        if gift.is_premium:
+            notes.append("faqat Premium")
+
+        extra = f" ({', '.join(notes)})" if notes else ""
+        lines.append(
+            f"{html.escape(gift.sticker.emoji or '🎁')} {gift.star_count} ⭐ — "
+            f"<code>{html.escape(gift.id)}</code>{extra}"
+        )
+
+    # Telegram bitta xabarga 4096 belgigacha ruxsat beradi.
+    part = ""
+
+    for line in lines:
+        if len(part) + len(line) > 3800:
+            await message.answer(part, parse_mode="HTML")
+            part = ""
+        part += line + "\n"
+
+    await message.answer(part, parse_mode="HTML")
+
+
+@dp.message(Command("topup"))
+async def topup_command(message: Message, command: CommandObject):
+    if not is_private_admin(message):
+        return
+
+    raw = (command.args or "").strip()
+
+    if not (raw.isascii() and raw.isdigit()) or not 1 <= int(raw) <= STARS_TOPUP_MAX:
+        await message.answer(
+            f"Yozilishi: /topup 500 (1 dan {STARS_TOPUP_MAX} gacha Stars)."
+        )
+        return
+
+    amount = int(raw)
+
+    await message.answer_invoice(
+        title="Bot Stars balansi",
+        description=f"Gift yuborish uchun botga {amount} Stars qo‘shiladi.",
+        payload=stars_topup_payload(message.from_user.id, amount),
+        currency="XTR",
+        prices=[LabeledPrice(label="Stars", amount=amount)],
+        provider_token="",
+    )
+
+
+@dp.pre_checkout_query()
+async def approve_checkout(query: PreCheckoutQuery):
+    # Faqat adminning o'ziga berilgan balans to'ldirish hisobi qabul qilinadi.
+    valid = (
+        query.currency == "XTR"
+        and is_admin(query.from_user.id)
+        and query.invoice_payload
+        == stars_topup_payload(query.from_user.id, query.total_amount)
+    )
+
+    if valid:
+        await query.answer(ok=True)
+    else:
+        await query.answer(ok=False, error_message="Bu to‘lov yaroqsiz.")
+
+
+@dp.message(lambda message: message.successful_payment is not None)
+async def payment_received(message: Message):
+    payment = message.successful_payment
+    logging.info(
+        "Stars to‘lovi: %s XTR, charge=%s",
+        payment.total_amount,
+        payment.telegram_payment_charge_id,
+    )
+
+    tail = ""
+
+    try:
+        balance = await message.bot.get_my_star_balance()
+        tail = f" Hozirgi balans: {balance.amount} ⭐"
+    except Exception:
+        logging.exception("Bot Stars balansini olib bo‘lmadi.")
+
+    await message.answer(
+        f"✅ {payment.total_amount} Stars bot balansiga qo‘shildi.{tail}"
+    )
 
 
 @dp.message(Command("help"))
