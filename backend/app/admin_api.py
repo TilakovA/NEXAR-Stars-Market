@@ -680,12 +680,14 @@ class GiftCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     telegram_id: Optional[str] = Field(default=None, max_length=100)
     price_uzs: int = Field(ge=0, le=1000000000)
+    price_stars: int = Field(default=0, ge=0, le=1000000)
 
 
 class GiftUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     telegram_id: Optional[str] = Field(default=None, max_length=100)
     price_uzs: int = Field(ge=0, le=1000000000)
+    price_stars: Optional[int] = Field(default=None, ge=0, le=1000000)
     active: bool
 
 
@@ -798,6 +800,7 @@ async def create_catalog_gift(
         "name": name,
         "telegram_id": (payload.telegram_id or "").strip() or None,
         "price_uzs": payload.price_uzs,
+        "price_stars": payload.price_stars,
         "active": payload.price_uzs > 0,
     }
 
@@ -830,6 +833,11 @@ async def update_catalog_gift(
         "name": name,
         "telegram_id": (payload.telegram_id or "").strip() or None,
         "price_uzs": payload.price_uzs,
+        "price_stars": (
+            payload.price_stars
+            if payload.price_stars is not None
+            else int(gift.get("price_stars") or 0)
+        ),
         "active": bool(payload.active) and payload.price_uzs > 0,
     })
 

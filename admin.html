@@ -229,6 +229,10 @@
                                 <label>Narxi (UZS)</label>
                                 <input type="number" id="newGiftPrice" min="0" max="1000000000" step="1" placeholder="Masalan: 25000" required>
                             </div>
+                            <div class="form-group">
+                                <label>Telegram Stars narxi</label>
+                                <input type="number" id="newGiftStarsPrice" min="0" max="1000000" step="1" value="0" placeholder="Masalan: 15" required>
+                            </div>
                         </div>
                         <div class="form-footer">
                             <small>Gift qo‘shilgach ro‘yxatda ko‘rinadi.</small>
@@ -245,13 +249,14 @@
                                 <tr>
                                     <th>Nomi</th>
                                     <th>Telegram Gift ID</th>
-                                    <th>Narxi</th>
+                                    <th>Narxi (UZS)</th>
+                                    <th>Stars narxi</th>
                                     <th>Holati</th>
                                     <th>Boshqaruv</th>
                                 </tr>
                             </thead>
                             <tbody id="giftCatalogList">
-                                <tr><td colspan="5" class="empty-cell">Gift katalogi yuklanmoqda...</td></tr>
+                                <tr><td colspan="6" class="empty-cell">Gift katalogi yuklanmoqda...</td></tr>
                             </tbody>
                         </table>
                     </div>

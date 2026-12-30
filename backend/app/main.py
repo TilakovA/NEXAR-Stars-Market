@@ -415,6 +415,7 @@ async def catalog(
             "name": gift.get("name"),
             "telegram_id": gift.get("telegram_id"),
             "price_uzs": int(gift.get("price_uzs", 0)),
+            "price_stars": int(gift.get("price_stars") or 0),
             "active": True,
         }
         for gift in config["gifts"]
