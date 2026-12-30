@@ -208,6 +208,9 @@
   try {
     if (localStorage.getItem("nexar-theme") === "dark") {
       document.body.classList.add("dark");
+      // Ilova qayta ochilganda Telegram tepasi ham qorong‘u bo‘lsin.
+      tg?.setHeaderColor("#111c30");
+      tg?.setBackgroundColor("#111c30");
     }
   } catch (_) {}
 

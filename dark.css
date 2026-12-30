@@ -1,0 +1,36 @@
+/* =========================================================
+   QORONG‘U REJIM TUZATISHLARI
+   Har bir qoida faqat body.dark uchun: kunduzgi rejimga ta’sir qilmaydi.
+   ========================================================= */
+
+/* Telegram/brauzer cheti va tizim elementlari ham qorong‘u */
+html:has(body.dark) { background: #111c30; color-scheme: dark; }
+
+/* ---------- Oq hoshiyalar ---------- */
+body.dark .balance-card,
+body.dark .service-card,
+body.dark .stat-card,
+body.dark .notice-card,
+body.dark .modal { border-color: rgba(125, 151, 187, .22); }
+
+/* ---------- Kartalar ---------- */
+body.dark .notice-card { background: rgba(31, 47, 72, .7); }
+body.dark .card-glow { background: #3f6da8; opacity: .38; }
+
+/* ---------- Tepa qism: hamma bo‘limda bir xil o‘qilsin ---------- */
+body.dark .brand-mark { background: linear-gradient(145deg, #3a567f, #263e66); }
+body.dark .brand-copy strong span { color: #9cc8ff; }
+body.dark .avatar { background: linear-gradient(145deg, #304665, #223654); color: #d8eaff; }
+
+/* ---------- Tugmalar ko‘rinarli bo‘lsin ---------- */
+body.dark .primary-button,
+body.dark .tab-retry-button {
+  background: linear-gradient(110deg, #3d6fb5, #2b528c);
+  box-shadow: 0 10px 18px rgba(0, 0, 0, .28), inset 0 1px rgba(255, 255, 255, .14);
+}
+
+/* ---------- Oynalar ---------- */
+body.dark .modal-backdrop { background: rgba(4, 9, 20, .58); }
+body.dark .modal-symbol,
+body.dark .nexar-order-profile-avatar { background: #304665; color: #b8d7ff; }
+body.dark .toast { background: #304665; border: 1px solid rgba(156, 200, 255, .28); }
