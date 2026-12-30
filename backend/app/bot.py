@@ -291,28 +291,14 @@ def admin_keyboard():
             ],
             [
                 InlineKeyboardButton(
-                    text="📊 Statistika",
-                    callback_data="admin:stats",
-                ),
-                InlineKeyboardButton(
-                    text="📦 Buyurtmalar",
-                    callback_data="admin:orders",
-                ),
+                    text="❌ Test buyurtmalarini rad etish",
+                    callback_data="admin:reject_test",
+                )
             ],
             [
                 InlineKeyboardButton(
                     text="👥 Foydalanuvchilar",
                     callback_data="admin:users",
-                ),
-                InlineKeyboardButton(
-                    text="⏳ Kutilayotganlar",
-                    callback_data="admin:pending",
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    text="❌ Test buyurtmalarini rad etish",
-                    callback_data="admin:reject_test",
                 )
             ],
             [
@@ -323,7 +309,6 @@ def admin_keyboard():
             ],
         ]
     )
-
 
 # ==========================================
 # ADMIN PANEL MATNI
