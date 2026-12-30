@@ -451,6 +451,13 @@
     const footnote = modal?.querySelector(".modal-footnote");
     if (footnote) footnote.hidden = false;
 
+    // Premium 1 oylik tarif izohini boshqa xizmatlarda yashirish.
+    const premiumManualInfo = document.getElementById("premiumManualInfo");
+    if (premiumManualInfo) {
+      premiumManualInfo.hidden = true;
+      premiumManualInfo.textContent = "";
+    }
+
     const button = $("modalAction");
 
     if (button) {
