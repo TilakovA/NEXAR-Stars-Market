@@ -34,8 +34,8 @@ const titles = {
     notifications: "Xabar yuborish",
     promos: "Promo-kodlar",
     security: "Xavfsizlik",
-    settings: "Sozlamalar"
-};
+    settings: "Sozlamalar",
+      botBalance: "Bot balansi",};
 
 /* HELPERS */
 
@@ -1051,6 +1051,85 @@ $("maintenanceStartBtn").addEventListener("click", () => {
     changeMaintenanceMode(false);
 });
 
+
+async function loadBotBalance() {
+    const balance = document.getElementById("botStarsBalance");
+    const updated = document.getElementById("botStarsUpdatedAt");
+    const refresh = document.getElementById("botStarsRefreshBtn");
+
+    if (refresh) refresh.disabled = true;
+    if (balance) balance.textContent = "Yuklanmoqda...";
+
+    try {
+        const result = await api("/bot-balance");
+        if (balance) {
+            balance.textContent =
+                Number(result.balance).toLocaleString("uz-UZ");
+        }
+        if (updated) {
+            updated.textContent = "Yangilangan: " +
+                new Date(result.updated_at).toLocaleString();
+        }
+    } catch (error) {
+        if (balance) balance.textContent = "Xatolik";
+        if (updated) updated.textContent =
+            error.message || "Balansni olish imkonsiz";
+    } finally {
+        if (refresh) refresh.disabled = false;
+    }
+}
+
+async function createBotStarsInvoice(event) {
+    event.preventDefault();
+
+    const amount = Number(
+        document.getElementById("botStarsTopupAmount").value
+    );
+    const button = document.getElementById("botStarsTopupBtn");
+    const message = document.getElementById("botStarsTopupMessage");
+
+    if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
+        message.textContent = "Miqdor 1–100000 oralig‘ida bo‘lishi kerak.";
+        return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Invoice yaratilmoqda...";
+
+    try {
+        const result = await api("/bot-balance/invoice", {
+            method: "POST",
+            body: JSON.stringify({amount})
+        });
+
+        if (!result.invoice_link) {
+            throw new Error("Invoice havolasi olinmadi.");
+        }
+
+        if (tg && typeof tg.openInvoice === "function") {
+            tg.openInvoice(result.invoice_link, function(status) {
+                if (status === "paid") {
+                    message.textContent = "To‘lov muvaffaqiyatli!";
+                    setTimeout(loadBotBalance, 1500);
+                } else if (status === "cancelled") {
+                    message.textContent = "To‘lov bekor qilindi.";
+                } else if (status === "failed") {
+                    message.textContent = "To‘lov amalga oshmadi.";
+                }
+            });
+        } else {
+            window.open(result.invoice_link, "_blank", "noopener");
+            message.textContent = "Invoice yangi oynada ochildi.";
+        }
+    } catch (error) {
+        message.textContent =
+            error.message || "Invoice yaratishda xatolik.";
+    } finally {
+        button.disabled = false;
+    }
+}
+
+
 /* PAGE LOADER */
 
 async function loadPage(page) {
@@ -1081,6 +1160,7 @@ async function loadPage(page) {
 
         case "settings":
             return loadSettings();
+        case "botBalance": return loadBotBalance();
 
         default:
             return loadDashboard();

@@ -119,6 +119,10 @@ class SettingUpdate(BaseModel):
     value: str = Field(max_length=2000)
 
 
+class BotStarsTopupCreate(BaseModel):
+    amount: int = Field(ge=1, le=100000)
+
+
 class SettingsBatchUpdate(BaseModel):
     settings: dict[str, str]
 
@@ -1039,3 +1043,55 @@ async def update_admin_setting(
         raise
 
     return {"success": True, "key": key, "value": value}
+
+
+@router.get("/bot-balance")
+async def get_bot_stars_balance(
+    admin_id: int = Depends(require_admin),
+):
+    try:
+        from .bot import bot
+        balance = await bot.get_my_star_balance()
+        return {
+            "balance": int(balance.amount),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="Telegram Stars balansini olishda xatolik.",
+        )
+
+
+@router.post("/bot-balance/invoice")
+async def create_bot_stars_topup_invoice(
+    payload: BotStarsTopupCreate,
+    admin_id: int = Depends(require_admin),
+):
+    try:
+        from aiogram.types import LabeledPrice
+        from .bot import bot, stars_topup_payload
+
+        invoice_link = await bot.create_invoice_link(
+            title="Bot Stars balansi",
+            description=(
+                f"Gift yuborish uchun botga {payload.amount} Stars qo‘shiladi."
+            ),
+            payload=stars_topup_payload(admin_id, payload.amount),
+            provider_token="",
+            currency="XTR",
+            prices=[
+                LabeledPrice(label="Stars", amount=payload.amount)
+            ],
+        )
+
+        return {
+            "success": True,
+            "amount": payload.amount,
+            "invoice_link": invoice_link,
+        }
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="Telegram Stars invoice yaratishda xatolik.",
+        )

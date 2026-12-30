@@ -1755,3 +1755,79 @@ textarea {
     .toast { left: 86px; }
     .stats-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* BOT STARS BALANCE */
+.bot-balance-card {
+    background: var(--card-bg, #171923);
+    border: 1px solid var(--border, rgba(255,255,255,.1));
+    border-radius: 18px;
+    padding: 22px;
+    margin-bottom: 20px;
+}
+
+.bot-balance-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.bot-balance-heading h2,
+.bot-topup-card h3 {
+    margin: 0 0 8px;
+}
+
+.bot-balance-heading p,
+.bot-topup-card p {
+    color: var(--muted, #999);
+}
+
+.bot-balance-value {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 28px 0 12px;
+}
+
+.bot-balance-value strong {
+    font-size: clamp(34px, 8vw, 54px);
+    font-weight: 800;
+}
+
+.bot-balance-value span {
+    font-size: 18px;
+}
+
+.bot-balance-card button {
+    cursor: pointer;
+    border: 0;
+    border-radius: 10px;
+    padding: 11px 16px;
+    font-weight: 700;
+}
+
+.bot-topup-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 420px;
+    margin-top: 20px;
+}
+
+.bot-topup-card input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 13px;
+    border-radius: 10px;
+}
+
+.bot-topup-card button {
+    min-height: 44px;
+}
+
+.bot-balance-card button:disabled {
+    opacity: .6;
+    cursor: wait;
+}
