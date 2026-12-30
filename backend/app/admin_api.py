@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import wallet
 from .config import get_settings
 from .database import get_db
 from .models import (
@@ -348,13 +349,14 @@ async def update_user_balance(
     if user is None:
         raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi.")
 
+    # Bazada bitta UPDATE: xarid bilan bir vaqtga tushsa ham hisob adashmaydi.
     if payload.action == "add":
-        user.balance_uzs += payload.amount
+        new_balance = await wallet.credit(db, user.id, payload.amount)
         transaction_kind = "admin_credit"
     else:
-        if user.balance_uzs < payload.amount:
+        new_balance = await wallet.debit(db, user.id, payload.amount)
+        if new_balance is None:
             raise HTTPException(status_code=400, detail="Foydalanuvchi balansida mablag‘ yetarli emas.")
-        user.balance_uzs -= payload.amount
         transaction_kind = "admin_debit"
 
     db.add(Transaction(
@@ -362,15 +364,15 @@ async def update_user_balance(
         kind=transaction_kind,
         amount_uzs=payload.amount,
         status="completed",
-        external_id=f"admin:{admin_id}",
+        # external_id unikal: har bir amal uchun alohida qiymat.
+        external_id=f"admin:{admin_id}:{secrets.token_hex(8)}",
     ))
 
     await write_audit(db, admin_id, "balance_updated", "user",
         f"Telegram ID: {user.telegram_id}; action: {payload.action}; amount: {payload.amount}; reason: {payload.reason}")
     await db.commit()
-    await db.refresh(user)
 
-    return {"success": True, "balance_uzs": user.balance_uzs}
+    return {"success": True, "balance_uzs": new_balance}
 
 
 @router.patch("/users/{user_id}/block")

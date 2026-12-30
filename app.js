@@ -448,6 +448,9 @@
 
     resetRecipient();
 
+    const footnote = modal?.querySelector(".modal-footnote");
+    if (footnote) footnote.hidden = false;
+
     const button = $("modalAction");
 
     if (button) {
@@ -1066,7 +1069,7 @@
     return result.length <= 128 ? result : "";
   }
 
-  async function submitOrder(payload, successMessage) {
+  async function submitOrder(payload, successMessage, onError = showToast) {
     const button = $("modalAction");
     let created = false;
 
@@ -1089,7 +1092,7 @@
       showToast(successMessage(result));
     } catch (error) {
       console.error("Order creation error:", error);
-      showToast(getErrorMessage(error));
+      onError(getErrorMessage(error));
     } finally {
       isSubmittingOrder = false;
 
@@ -1180,25 +1183,95 @@
     );
   }
 
+  // Bitta xarid bitta so'rov raqami bilan ketadi: javob yo'qolib qayta
+  // bosilsa, server pulni ikkinchi marta yechmaydi.
+  let giftRequest = { key: "", id: "" };
+  let giftConfirmOpen = false;
+
+  function giftRequestId(key) {
+    if (giftRequest.key !== key) {
+      giftRequest = {
+        key,
+        id: Date.now().toString(36) + "-" +
+          Math.random().toString(36).slice(2, 10)
+      };
+    }
+
+    return giftRequest.id;
+  }
+
+  function confirmAction(text) {
+    return new Promise((resolve) => {
+      try {
+        if (tg?.showConfirm && tg.isVersionAtLeast?.("6.2")) {
+          tg.showConfirm(text, (ok) => resolve(Boolean(ok)));
+          return;
+        }
+      } catch (error) {
+        console.warn("showConfirm:", error);
+      }
+
+      resolve(window.confirm(text));
+    });
+  }
+
+  function giftResultMessage(result) {
+    giftRequest = { key: "", id: "" };
+
+    if (result.status === "completed") {
+      return "🎁 Sovg‘a yuborildi! Buyurtma #" + result.id;
+    }
+
+    if (result.status === "cancelled") {
+      return "Sovg‘a yuborilmadi, pul qaytarildi.";
+    }
+
+    return "Buyurtma #" + result.id + ": sovg‘a tekshirilmoqda.";
+  }
+
   async function createGiftOrder() {
-    if (!canSubmitOrder()) return;
+    if (giftConfirmOpen || !canSubmitOrder()) return;
 
     const target = readUsernameTarget();
     if (!target) return;
 
     const giftType = giftInput?.value?.trim() || "";
-    // Server belgilarni Unicode bo'yicha sanaydi (emoji = 1 belgi).
-    const length = [...giftType].length;
+    const gift = (catalog?.gifts || []).find(x => String(x.id) === giftType && x.active && Number(x.price_uzs) > 0);
 
-    if (!(catalog?.gifts || []).some(x => String(x.id) === giftType && x.active && Number(x.price_uzs) > 0)) {
-      showToast("Sovg‘a turini kiriting (2–80 belgi).");
+    if (!gift) {
+      showToast("Sovg‘a turini tanlang.");
       giftInput?.focus();
       return;
     }
 
+    // Profil topilgan bo'lsa ismi ham ko'rsatiladi, adashib ketmaslik uchun.
+    const recipient =
+      recipientProfile?.username?.toLowerCase() === target.toLowerCase()
+        ? recipientProfile.name + " (@" + target + ")"
+        : "@" + target;
+
+    giftConfirmOpen = true;
+    const confirmed = await confirmAction(
+      "Sovg‘a: " + gift.name +
+      "\nNarxi: " + formatMoney(gift.price_uzs) +
+      "\nQabul qiluvchi: " + recipient +
+      "\n\nYuborilsinmi?"
+    );
+    giftConfirmOpen = false;
+
+    if (!confirmed) return;
+
     await submitOrder(
-      { product: "gift", target, quantity: 1, gift_type: giftType },
-      pendingOrderMessage
+      {
+        product: "gift",
+        target,
+        quantity: 1,
+        gift_type: giftType,
+        request_id: giftRequestId(target.toLowerCase() + "|" + giftType)
+      },
+      giftResultMessage,
+      // Uzun izoh qisqa xabarchaga sig'maydi, oynaning o'zida ko'rsatamiz.
+      (message) => setText("modalDescription", message)
     );
   }
 
@@ -1403,6 +1476,10 @@
       createGiftOrder
     )) return;
 
+    // Gift haqiqiy xarid, "demo rejimida" degan eslatma bu yerda noto'g'ri.
+    const footnote = modal?.querySelector(".modal-footnote");
+    if (footnote) footnote.hidden = true;
+
     showTargetField("Qabul qiluvchi username", "Telegram username");
     giftLabel.hidden = false;
     giftInput.hidden = false;
@@ -1485,13 +1562,35 @@
     return wrap;
   }
 
-  function continueBalanceTopUp() {
+  async function continueBalanceTopUp() {
     const amount = Number(amountInput?.value);
 
     if (!Number.isInteger(amount) || amount < 1000 || amount > 1000000000) {
       showToast("Summani 1 000 so‘mdan 1 milliard so‘mgacha kiriting.");
       amountInput?.focus();
       return;
+    }
+
+    // To'lov tizimi ulangach server to'lov sahifasining manzilini qaytaradi.
+    if (isAuthenticated) {
+      try {
+        const result = await apiRequest("/api/topups", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ amount })
+        });
+        const url = String(result?.payment_url || "");
+
+        if (result?.available && url.startsWith("https://")) {
+          closeModal(true);
+
+          if (tg?.openLink) tg.openLink(url);
+          else window.open(url, "_blank", "noopener,noreferrer");
+          return;
+        }
+      } catch (error) {
+        console.warn("Top-up:", error);
+      }
     }
 
     setText(

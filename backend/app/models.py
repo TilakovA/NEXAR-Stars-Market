@@ -7,6 +7,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -352,4 +353,114 @@ class AdminSetting(Base):
         DateTime(timezone=True),
         default=utcnow,
         onupdate=utcnow,
+    )
+
+
+# ==========================================
+# GIFT YETKAZISH
+# ==========================================
+
+class GiftDelivery(Base):
+    __tablename__ = "gift_deliveries"
+
+    order_id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=False,
+    )
+
+    # "<user_id>:<request_id>": bitta so'rov ikki marta yechilmaydi.
+    request_key: Mapped[str | None] = mapped_column(
+        String(96),
+        unique=True,
+        nullable=True,
+    )
+
+    recipient_telegram_id: Mapped[int] = mapped_column(
+        BigInteger,
+        index=True,
+    )
+
+    gift_telegram_id: Mapped[str] = mapped_column(
+        String(128),
+    )
+
+    star_count: Mapped[int] = mapped_column(
+        Integer,
+    )
+
+    # sending | unknown | delivered | refunded
+    state: Mapped[str] = mapped_column(
+        String(16),
+        default="sending",
+        index=True,
+    )
+
+    star_transaction_id: Mapped[str | None] = mapped_column(
+        String(128),
+        nullable=True,
+    )
+
+    error: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+    )
+
+
+# ==========================================
+# BALANS TO'LDIRISH
+# ==========================================
+
+class Topup(Base):
+    __tablename__ = "topups"
+
+    # Provayderning bitta to'lovi ikki marta hisoblanmaydi.
+    __table_args__ = (
+        UniqueConstraint("provider", "external_id"),
+    )
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        index=True,
+    )
+
+    amount_uzs: Mapped[int] = mapped_column(
+        BigInteger,
+    )
+
+    # pending | paid
+    status: Mapped[str] = mapped_column(
+        String(16),
+        default="pending",
+        index=True,
+    )
+
+    provider: Mapped[str] = mapped_column(
+        String(32),
+    )
+
+    external_id: Mapped[str | None] = mapped_column(
+        String(128),
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+    )
+
+    paid_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )

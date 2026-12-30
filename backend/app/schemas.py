@@ -14,6 +14,10 @@ class TelegramAuthRequest(BaseModel):
     init_data: str = Field(min_length=1, max_length=10000)
 
 
+class TopupCreate(BaseModel):
+    amount: int = Field(ge=1000, le=1000000000)
+
+
 class OrderCreate(BaseModel):
     product: str = Field(pattern="^(stars|premium|gift|boost)$")
     target: str = Field(min_length=2, max_length=128)
@@ -23,6 +27,13 @@ class OrderCreate(BaseModel):
         default=None,
         min_length=2,
         max_length=80,
+    )
+    # Gift xaridida takroriy so'rovni aniqlash uchun.
+    request_id: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=64,
+        pattern="^[A-Za-z0-9_-]+$",
     )
 
     @field_validator("target")

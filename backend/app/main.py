@@ -22,8 +22,9 @@ from .config import get_settings
 from .database import get_db, init_db, SessionLocal
 from .models import User, Order, UserAdminState, AdminSetting
 from .admin_api import router as admin_router, read_catalog_config
+from . import gifts, payments
 from .rate_limit import RateLimiter
-from .schemas import TelegramAuthRequest, OrderCreate
+from .schemas import TelegramAuthRequest, OrderCreate, TopupCreate
 from .security import validate_telegram_init_data, TelegramAuthError
 from .bot import (
     bot, dp, setup_commands, notify_order_created,
@@ -42,10 +43,12 @@ async def lifespan(app: FastAPI):
     await setup_commands()
 
     bot_task = asyncio.create_task(dp.start_polling(bot))
+    gift_task = asyncio.create_task(gifts.reconcile_forever(bot))
 
     try:
         yield
     finally:
+        gift_task.cancel()
         await dp.stop_polling()
         await bot_task
 
@@ -121,6 +124,8 @@ order_limits = (
     RateLimiter(5, 60),
     RateLimiter(30, 3600),
 )
+
+topup_limit = RateLimiter(5, 60)
 
 profile_user_limit = RateLimiter(20, 60)
 profile_total_limit = RateLimiter(120, 60)
@@ -421,6 +426,8 @@ async def catalog(
         for gift in config["gifts"]
         if gift.get("active") is True
         and int(gift.get("price_uzs", 0) or 0) > 0
+        # Telegram Gift ID'siz sovg'ani avtomatik yuborib bo'lmaydi.
+        and str(gift.get("telegram_id") or "").strip()
     ]
 
     return {
@@ -528,18 +535,16 @@ async def create_order(
                 detail="Tanlangan Gift hozircha mavjud emas.",
             )
 
-        amount = int(gift.get("price_uzs", 0) or 0)
-
-        if amount <= 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Tanlangan Gift narxi belgilanmagan.",
-            )
-
-        note = (
-            f"Gift turi: "
-            f"{gift.get('name', 'Telegram Gift')}."
+        # Balansdan yechadi va sovg'ani o'sha zahoti yuboradi.
+        order = await gifts.purchase(
+            db,
+            bot,
+            user,
+            gift=gift,
+            target=payload.target,
+            request_id=payload.request_id,
         )
+        return order_response(order)
 
     elif payload.product == "boost":
         note = f"Boost miqdori: {payload.quantity}."
@@ -574,6 +579,10 @@ async def create_order(
             customer_name=user.first_name,
         )
 
+    return order_response(order)
+
+
+def order_response(order: Order) -> dict:
     return {
         "id": order.id,
         "product": order.product,
@@ -583,6 +592,20 @@ async def create_order(
         "status": order.status,
         "note": order.note,
     }
+
+
+# ==========================================
+# BALANCE TOP-UP
+# ==========================================
+
+@app.post("/api/topups")
+async def create_topup(
+    payload: TopupCreate,
+    user: User = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    topup_limit.check(user.telegram_id)
+    return await payments.start_topup(db, user.id, payload.amount)
 
 
 # ==========================================
