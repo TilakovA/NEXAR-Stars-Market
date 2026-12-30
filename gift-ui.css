@@ -1,0 +1,122 @@
+/* =========================================================
+   GIFT KATAKCHALARI VA ANIMATSIYALARI (faqat dizayn)
+   Shu fayl va gift-ui.js o‘chirilsa, hammasi avvalgidek bo‘ladi.
+   ========================================================= */
+
+.modal .nxg-hidden,
+.modal.nxg-modal label[for="giftInput"],
+.modal.nxg-modal .modal-symbol,
+.modal.nxg-modal .nxg-quiet { display: none !important; }
+
+.modal.nxg-modal { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding-top: 19px; padding-bottom: 17px; }
+.modal.nxg-modal h2 { margin-bottom: 2px; }
+.modal.nxg-modal .input-label { margin: 10px 0 6px; }
+.modal.nxg-modal .modal-action { margin-top: 11px; }
+
+.nxg-label { display: block; margin: 12px 0 5px; font-size: 11px; font-weight: 600; text-align: left; }
+
+.nxg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-height: clamp(150px, 38vh, 268px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  margin: 0 -3px;
+  scrollbar-width: none;
+}
+.nxg-grid::-webkit-scrollbar { display: none; }
+
+.nxg-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 3px 7px;
+  border: 1.5px solid #d8e2f1;
+  border-radius: 15px;
+  background: #fff;
+  color: #17233b;
+  font-family: Inter, system-ui, sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color .2s, background-color .2s, box-shadow .2s, transform .15s;
+}
+.nxg-tile:active { transform: scale(.96); }
+.nxg-tile:focus-visible { outline: 2px solid #6e91bd; outline-offset: 1px; }
+.nxg-tile.on { border-color: #315d91; background: #dce9fc; box-shadow: 0 6px 16px rgba(49, 93, 145, .2); }
+
+.nxg-art { display: block; width: 54px; height: 54px; }
+.nxg-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nxg-tile.on .nxg-art { animation: nxg-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+
+.nxg-stars { padding: 1px 8px; border-radius: 9px; background: #dce9fc; color: #315d91; font-size: 11px; font-weight: 700; line-height: 1.5; }
+.nxg-tile.on .nxg-stars { background: #fff; }
+.nxg-price { font-size: 11px; font-weight: 700; white-space: nowrap; }
+
+.nxg-balance { display: flex; justify-content: space-between; margin: 8px 2px 0; color: var(--muted); font-size: 11px; }
+.nxg-balance b { color: var(--ink); }
+
+body.dark .nxg-tile { background: #172943; border-color: #405575; color: #edf3ff; }
+body.dark .nxg-tile.on { background: #304665; border-color: #9cc8ff; }
+body.dark .nxg-stars { background: #304665; color: #b8d7ff; }
+body.dark .nxg-tile.on .nxg-stars { background: #172943; }
+
+/* ---------- Tanlanganda uchqunlar ---------- */
+.nxg-burst { position: absolute; left: 50%; top: 34px; pointer-events: none; }
+.nxg-burst i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ffc83d; animation: nxg-burst .65s ease-out forwards; }
+.nxg-burst i:nth-child(even) { background: #6fb6ff; }
+
+/* ---------- Giftlarning o‘z harakatlari ---------- */
+.nxg-art [class^="a-"] { animation-duration: 2.4s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; animation-delay: var(--d, 0s); }
+.nxg-art .a-beat { animation-name: nxg-beat; animation-duration: 1.7s; }
+.nxg-art .a-wiggle { animation-name: nxg-wiggle; }
+.nxg-art .a-sway { animation-name: nxg-sway; animation-duration: 2.8s; }
+.nxg-art .a-wave { animation-name: nxg-wave; }
+.nxg-art .a-blink { animation-name: nxg-blink; animation-duration: 3.4s; }
+.nxg-art .a-shake { animation-name: nxg-shake; }
+.nxg-art .a-lid { animation-name: nxg-lid; }
+.nxg-art .a-twinkle { animation-name: nxg-twinkle; animation-duration: 1.9s; }
+.nxg-art .a-fall { animation-name: nxg-fall; animation-duration: 3s; animation-timing-function: linear; }
+.nxg-art .a-flame { animation-name: nxg-flame; animation-duration: .5s; }
+.nxg-art .a-bob { animation-name: nxg-bob; }
+.nxg-art .a-fly { animation-name: nxg-fly; animation-duration: 1.8s; }
+.nxg-art .a-cork { animation-name: nxg-cork; animation-duration: 2.8s; }
+.nxg-art .a-bubble { animation-name: nxg-bubble; animation-duration: 2s; }
+.nxg-art .a-shine { animation-name: nxg-shine; animation-duration: 2.6s; }
+.nxg-art .a-hop { animation-name: nxg-hop; }
+.nxg-art .a-tilt { animation-name: nxg-tilt; animation-duration: 2.2s; }
+.nxg-art .a-float { animation-name: nxg-float; }
+.nxg-art .a-shadow { animation-name: nxg-shadow; }
+.nxg-art .a-shimmer { animation-name: nxg-shimmer; animation-duration: 2s; opacity: .15; }
+
+@keyframes nxg-pop { 0% { transform: scale(.75); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+@keyframes nxg-burst { from { transform: rotate(var(--a)) translateY(-10px) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateY(-44px) scale(.2); opacity: 0; } }
+@keyframes nxg-beat { 0%, 48%, 100% { transform: scale(1); } 12% { transform: scale(1.11); } 24% { transform: scale(1); } 36% { transform: scale(1.07); } }
+@keyframes nxg-wiggle { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(7deg); } }
+@keyframes nxg-sway { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
+@keyframes nxg-wave { 0%, 55%, 100% { transform: rotate(0); } 65%, 85% { transform: rotate(-26deg); } 75% { transform: rotate(4deg); } }
+@keyframes nxg-blink { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes nxg-shake { 0%, 55%, 92%, 100% { transform: rotate(0); } 62% { transform: rotate(-6deg); } 70% { transform: rotate(5deg); } 78% { transform: rotate(-3deg); } 85% { transform: rotate(2deg); } }
+@keyframes nxg-lid { 0%, 60%, 100% { transform: translateY(0) rotate(0); } 74% { transform: translateY(-10px) rotate(-9deg); } 88% { transform: translateY(1px) rotate(0); } }
+@keyframes nxg-twinkle { 0%, 100% { transform: scale(0) rotate(0); opacity: 0; } 50% { transform: scale(1) rotate(45deg); opacity: 1; } }
+@keyframes nxg-fall { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 50% { transform: translate(8px, 22px); } 85% { opacity: 1; } 100% { transform: translate(3px, 50px); opacity: 0; } }
+@keyframes nxg-flame { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(.84, 1.22); } }
+@keyframes nxg-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3.5px); } }
+@keyframes nxg-fly { 0%, 100% { transform: translate(-2px, 3px); } 50% { transform: translate(3px, -5px); } }
+@keyframes nxg-cork { 0%, 55% { transform: translate(0, 0) rotate(0); opacity: 1; } 72% { transform: translate(6px, -16px) rotate(60deg); opacity: 1; } 80%, 88% { transform: translate(8px, -20px) rotate(80deg); opacity: 0; } 89% { transform: translate(0, 0); opacity: 0; } 100% { transform: translate(0, 0); opacity: 1; } }
+@keyframes nxg-bubble { 0% { transform: translateY(6px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-20px); opacity: 0; } }
+@keyframes nxg-shine { 0% { transform: translateX(-30px); } 45%, 100% { transform: translateX(62px); } }
+@keyframes nxg-hop { 0%, 58%, 82%, 100% { transform: translateY(0); } 70% { transform: translateY(-7px); } 90% { transform: translateY(-3px); } }
+@keyframes nxg-tilt { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+@keyframes nxg-float { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-7px); } }
+@keyframes nxg-shadow { 0%, 100% { transform: scale(1); } 50% { transform: scale(.75); } }
+@keyframes nxg-shimmer { 0%, 100% { opacity: .08; } 50% { opacity: .7; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nxg-art, .nxg-art * { animation: none !important; }
+  .nxg-burst { display: none; }
+}

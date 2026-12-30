@@ -1491,6 +1491,8 @@
     giftLabel.hidden = false;
     giftInput.hidden = false;
     fillCatalog(giftInput, (catalog?.gifts || []).filter(x => x.active && Number(x.price_uzs)>0).map(x => ({id:String(x.id),label:x.name+" — "+Number(x.price_uzs).toLocaleString("uz-UZ")+" UZS"+(Number(x.price_stars)>0?" ("+Number(x.price_stars)+" ⭐)":""),price:x.price_uzs})), "Sovg‘ani tanlang", () => catalogPrice(giftInput), false);
+    // Animatsiyali katakchalar (gift-ui.js), faqat ko‘rinish.
+    window.NexarGiftUI?.show(giftInput, catalog?.gifts, currentUser?.balance_uzs);
     targetInput.focus();
   }
 
