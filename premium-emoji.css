@@ -4,6 +4,10 @@
 
 .nxg-art .nxe-play, .nxe-item .nxe-play { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 
+/* Yuklanayotganda eski rasm o‘rnida yumshoq doira turadi. */
+.nxg-art.nxs-wait { border-radius: 50%; background: rgba(110, 145, 189, .14); }
+.nxg-art.nxs-wait > svg { visibility: hidden; }
+
 .nxe-admin { margin-top: 10px; }
 .nxe-toggle { width: 100%; padding: 8px 10px; border: 1px dashed #9fb6da; border-radius: 12px; background: transparent; color: inherit; font: 700 11px Inter, system-ui, sans-serif; cursor: pointer; }
 .nxe-body[hidden], .nxe-hide[hidden] { display: none; }

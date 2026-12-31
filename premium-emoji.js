@@ -1,6 +1,7 @@
 /* =========================================================
    PREMIUM KARTALARIDAGI EMOJI
-   Emoji Telegramdagi paketdan server orqali keladi. Server tayyor
+   Emoji Telegramdagi paketdan server orqali keladi. Bir marta yuklangani
+   qurilmada saqlanadi, keyingi safar darrov chiqadi. Server tayyor
    bo‘lmasa yoki xato bo‘lsa, gift-ui.js dagi o‘z rasmlarimiz qoladi.
    Xarid mexanizmiga tegmaydi.
    ========================================================= */
@@ -8,12 +9,17 @@
   "use strict";
 
   const LOTTIE_URL = "vendor/lottie_light.min.js?v=5.13.0";
+  const WAIT_LIMIT = 6000; // shunchada kelmasa o‘z rasmlarimiz ko‘rsatiladi
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-  const assets = new Map(); // emoji id -> Promise<{ text } | { url }>
+  const assets = new Map(); // fayl yo‘li -> Promise<{ data, saved }>
+  const stored = new Set(); // qurilmaga yozilgan fayllar
+  const pending = new Map(); // javobi kutilayotgan so‘rovlar
   const waiting = [];
+  const urgent = new Set(); // ekranda kutilayotgan fayllar
   let running = 0;
   let lottiePromise = null;
+  let dbPromise = null;
   let scene = null; // ochiq turgan premium oynasi
 
   const el = (tag, className, text) => {
@@ -33,22 +39,31 @@
     });
   }
 
-  // Bir vaqtda ko‘pi bilan 4 ta fayl yuklanadi.
-  function queue(task) {
+  // Oldindan yuklashda bir vaqtda ko‘pi bilan 4 ta fayl olinadi.
+  // Ekranda kerak bo‘lgan fayl navbat kutmaydi.
+  function queue(path, task) {
     return new Promise((resolve, reject) => {
-      waiting.push(() => task().then(resolve, reject).finally(() => {
-        running--;
-        next();
-      }));
+      const start = () => {
+        running++;
+        task().then(resolve, reject).finally(() => {
+          running--;
+          next();
+        });
+      };
+      if (urgent.has(path)) return start();
+      waiting.push({ path, start });
       next();
     });
   }
 
   function next() {
-    while (running < 4 && waiting.length) {
-      running++;
-      waiting.shift()();
-    }
+    while (running < 4 && waiting.length) waiting.shift().start();
+  }
+
+  function hurry(path) {
+    urgent.add(path);
+    const index = waiting.findIndex((job) => job.path === path);
+    if (index >= 0) waiting.splice(index, 1)[0].start();
   }
 
   function loadLottie() {
@@ -69,23 +84,128 @@
     return lottiePromise;
   }
 
-  function asset(api, item) {
-    if (!assets.has(item.id)) {
-      const job = queue(async () => {
-        if (item.format === "lottie") await loadLottie();
-        const response = await request(api, "/api/premium-emoji/file/" + item.id);
-        if (!response.ok) throw new Error(String(response.status));
-        if (item.format === "lottie") return { text: await response.text() };
-        return { url: URL.createObjectURL(await response.blob()) };
+  // ---------- Qurilmada saqlash ----------
+  function memoKey(api, name) {
+    let user = 0;
+    try { user = JSON.parse(new URLSearchParams(api.initData).get("user")).id; } catch (_) { /* 0 */ }
+    return "nexar-" + name + "-" + user;
+  }
+
+  function recall(api, name) {
+    try { return JSON.parse(localStorage.getItem(memoKey(api, name))); } catch (_) { return null; }
+  }
+
+  function remember(api, name, value) {
+    try { localStorage.setItem(memoKey(api, name), JSON.stringify(value)); } catch (_) { /* shart emas */ }
+  }
+
+  function database() {
+    if (!dbPromise) {
+      dbPromise = new Promise((resolve) => {
+        try {
+          const open = indexedDB.open("nexar-stickers", 1);
+          open.onupgradeneeded = () => open.result.createObjectStore("files");
+          open.onsuccess = () => resolve(open.result);
+          open.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+        setTimeout(() => resolve(null), 1500);
       });
-      job.catch(() => assets.delete(item.id));
-      assets.set(item.id, job);
     }
-    return assets.get(item.id);
+    return dbPromise;
+  }
+
+  async function readFile(path) {
+    const db = await database();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const get = db.transaction("files").objectStore("files").get(path);
+        get.onsuccess = () => resolve(get.result || null);
+        get.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function writeFile(path, value) {
+    const db = await database();
+    if (!db) return;
+    try { db.transaction("files", "readwrite").objectStore("files").put(value, path); } catch (_) { /* shart emas */ }
+  }
+
+  // ---------- Serverdan olish ----------
+  // Bir xil so‘rov ketayotgan bo‘lsa, ikkinchisi yuborilmaydi.
+  function info(api, path) {
+    if (!pending.has(path)) {
+      pending.set(path, request(api, path)
+        .then((response) => {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.json();
+        })
+        .finally(() => pending.delete(path)));
+    }
+    return pending.get(path);
+  }
+
+  async function download(api, path, format) {
+    const response = await request(api, path);
+    if (!response.ok) throw new Error(String(response.status));
+    if (format === "lottie") return { text: await response.text() };
+    return { buffer: await response.arrayBuffer(), type: response.headers.get("content-type") || "" };
+  }
+
+  // keep: kartada ishlatiladigan fayl qurilmada saqlab qo‘yiladi.
+  // now: fayl ekranda kutilyapti.
+  function asset(api, path, format, keep, now) {
+    if (!assets.has(path)) {
+      const job = (async () => {
+        const library = format === "lottie" ? loadLottie() : Promise.resolve();
+        library.catch(() => {});
+        let saved = await readFile(path);
+        if (saved) stored.add(path);
+        else saved = await queue(path, () => download(api, path, format));
+        await library;
+        const data = saved.text !== undefined
+          ? { text: saved.text }
+          : { url: URL.createObjectURL(new Blob([saved.buffer], { type: saved.type })) };
+        return { data, saved };
+      })();
+      job.catch(() => assets.delete(path));
+      assets.set(path, job);
+    }
+    if (now) hurry(path);
+    const job = assets.get(path);
+    if (keep) {
+      job.then(({ saved }) => {
+        if (stored.has(path)) return;
+        stored.add(path);
+        writeFile(path, saved);
+      }).catch(() => {});
+    }
+    return job.then(({ data }) => data);
+  }
+
+  const emoji = (api, item, keep, now) =>
+    asset(api, "/api/premium-emoji/file/" + item.id, item.format, keep, now);
+
+  // Yuklanayotganda eski rasm ko‘rinmay turadi (almashib qolmasligi uchun).
+  const hold = (box) => box.classList.add("nxs-wait");
+  const release = (box) => box.classList.remove("nxs-wait");
+
+  // Emojini olib, o‘z rasmimizni qaytaradi.
+  function restore(box) {
+    if (box.nxsOriginal) box.replaceChildren(...box.nxsOriginal);
+    release(box);
   }
 
   // box ichiga emojini qo‘yadi; qaytgan obyekt bilan to‘xtatiladi.
   function draw(box, format, data) {
+    if (!box.nxsOriginal) box.nxsOriginal = [...box.childNodes];
+    release(box);
+
     if (format === "lottie") {
       const holder = el("span", "nxe-play");
       // lottie obyektni o‘zgartiradi, shuning uchun har safar yangidan o‘qiladi.
@@ -123,6 +243,7 @@
 
   function close() {
     if (!scene) return;
+    clearTimeout(scene.timer);
     scene.observers.forEach((observer) => observer.disconnect());
     scene.cards.forEach((player) => player.destroy());
     scene.thumbs.forEach((player) => player.destroy());
@@ -134,11 +255,18 @@
   // Tanlangan emojini hamma premium kartasiga qo‘yadi.
   async function dress(mine, item) {
     mine.wanted = item.id;
-    const data = await asset(mine.api, item);
-    if (scene !== mine || mine.wanted !== item.id) return;
+    const data = await emoji(mine.api, item, true, true);
+    if (scene !== mine || mine.wanted !== item.id || mine.shown === item.id) return;
     mine.cards.forEach((player) => player.destroy());
-    mine.cards = [...mine.root.querySelectorAll(".nxg-grid .nxg-art")]
-      .map((box) => draw(box, item.format, data));
+    mine.cards = mine.boxes.map((box) => draw(box, item.format, data));
+    mine.shown = item.id;
+  }
+
+  function undress(mine) {
+    mine.wanted = mine.shown = "";
+    mine.cards.forEach((player) => player.destroy());
+    mine.cards = [];
+    mine.boxes.forEach(restore);
   }
 
   function buildPanel(mine, info) {
@@ -208,7 +336,7 @@
         }
         visible.add(button);
         const item = button.nxeItem;
-        asset(mine.api, item).then((data) => {
+        emoji(mine.api, item).then((data) => {
           if (scene !== mine || !visible.has(button) || mine.thumbs.has(button)) return;
           mine.thumbs.set(button, draw(button, item.format, data));
         }).catch(() => {});
@@ -270,20 +398,47 @@
     const root = select?.parentNode?.querySelector(".nxg"); // gift-ui.js chizgan kartalar
     if (!root || !api?.initData) return;
 
-    const mine = scene = { root, api, cards: [], thumbs: new Map(), observers: [], panel: null, wanted: "" };
+    const mine = scene = {
+      root, api, boxes: [...root.querySelectorAll(".nxg-grid .nxg-art")],
+      cards: [], thumbs: new Map(), observers: [], panel: null, wanted: "", shown: "", timer: 0
+    };
     watch(mine);
 
+    const giveUp = () => { if (scene === mine && !mine.shown) mine.boxes.forEach(release); };
+
+    // Oxirgi ma’lum holat darrov qo‘llanadi, javob kutilmaydi.
+    const last = recall(api, "premium");
+    if (!last || last.selected) {
+      mine.boxes.forEach(hold);
+      mine.timer = setTimeout(giveUp, WAIT_LIMIT);
+    }
+    if (last?.selected) dress(mine, last.selected).catch(giveUp);
+
     try {
-      const response = await request(api, "/api/premium-emoji");
-      if (!response.ok) return;
-      const info = await response.json();
+      const fresh = await info(api, "/api/premium-emoji");
+      remember(api, "premium", { selected: fresh.selected });
       if (scene !== mine) return;
-      if (info.admin && info.items?.length) buildPanel(mine, info);
-      if (info.selected) await dress(mine, info.selected);
+      if (fresh.admin && fresh.items?.length) buildPanel(mine, fresh);
+      if (fresh.selected) await dress(mine, fresh.selected);
+      else undress(mine);
     } catch (_) {
-      // Xato bo‘lsa o‘z rasmlarimiz qoladi.
+      giveUp(); // xato bo‘lsa o‘z rasmlarimiz qoladi
     }
   }
 
-  window.NexarPremiumEmoji = { show };
+  // Mini App ochilganda oldindan yuklab qo‘yiladi.
+  async function preload(api) {
+    if (!api?.initData) return;
+    try {
+      const fresh = await info(api, "/api/premium-emoji");
+      remember(api, "premium", { selected: fresh.selected });
+      if (fresh.selected) await emoji(api, fresh.selected, true);
+    } catch (_) {
+      // oyna ochilganda qayta uriniladi
+    }
+  }
+
+  window.NexarPremiumEmoji = { show, preload };
+  // gift-stickers.js ham ishlatadi.
+  window.NexarSticker = { request, info, asset, draw, hold, release, restore, recall, remember, WAIT_LIMIT };
 })();

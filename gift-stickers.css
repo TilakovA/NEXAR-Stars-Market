@@ -1,0 +1,16 @@
+/* =========================================================
+   TELEGRAMNING HAQIQIY GIFTLARI: kattaroq rasm va oltin narx yorlig‘i
+   ========================================================= */
+
+.nxg-grid.nxs-grid .nxg-art { width: 66px; height: 66px; }
+.nxg-grid.nxs-grid .nxg-stars { background: #fff1c9; color: #8a5700; }
+.nxg-grid.nxs-grid .nxg-tile.on .nxg-stars { background: #fff; }
+body.dark .nxg-grid.nxs-grid .nxg-stars { background: rgba(255, 200, 61, .18); color: #ffd36b; }
+body.dark .nxg-grid.nxs-grid .nxg-tile.on .nxg-stars { background: #172943; }
+
+.nxs-admin { margin-top: 10px; padding: 9px; border: 1px dashed #9fb6da; border-radius: 12px; text-align: center; }
+.nxs-status { margin: 0 0 7px; font-size: 11px; }
+.nxs-button { width: 100%; padding: 8px; border: 0; border-radius: 10px; background: #315d91; color: #fff; font: 700 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.nxs-button:disabled { opacity: .5; }
+body.dark .nxs-admin { border-color: #4b6891; }
+body.dark .nxs-button { background: #3d6fb5; }

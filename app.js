@@ -1499,6 +1499,7 @@
     fillCatalog(giftInput, (catalog?.gifts || []).filter(x => x.active && Number(x.price_uzs)>0).map(x => ({id:String(x.id),label:x.name+" — "+Number(x.price_uzs).toLocaleString("uz-UZ")+" UZS"+(Number(x.price_stars)>0?" ("+Number(x.price_stars)+" ⭐)":""),price:x.price_uzs})), "Sovg‘ani tanlang", () => catalogPrice(giftInput), false);
     // Animatsiyali katakchalar (gift-ui.js), faqat ko‘rinish.
     window.NexarGiftUI?.show(giftInput, catalog?.gifts, currentUser?.balance_uzs);
+    window.NexarGiftStickers?.show(giftInput, catalog?.gifts, { base: API_BASE, initData: tg?.initData });
     targetInput.focus();
   }
 
@@ -2216,6 +2217,11 @@
     ]);
 
     if (tg?.initData) {
+      // Emoji va giftlar oldindan yuklanadi: oyna ochilganda tayyor turadi.
+      const media = { base: API_BASE, initData: tg.initData };
+      window.NexarPremiumEmoji?.preload(media);
+      window.NexarGiftStickers?.preload(catalog?.gifts, media);
+
       const authenticated = await authenticateTelegram();
 
       if (authenticated) {

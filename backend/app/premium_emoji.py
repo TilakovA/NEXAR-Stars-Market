@@ -196,6 +196,10 @@ async def premium_emoji_file(
     if sticker is None:
         raise HTTPException(status_code=404, detail="Emoji topilmadi.")
 
+    return await sticker_response(sticker)
+
+
+async def sticker_response(sticker) -> Response:
     fmt = kind(sticker)
     body = await load_file(sticker)
     if fmt == "lottie":

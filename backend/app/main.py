@@ -23,6 +23,7 @@ from .database import get_db, init_db, SessionLocal
 from .models import User, Order, UserAdminState, AdminSetting
 from .admin_api import router as admin_router, read_catalog_config
 from .premium_emoji import router as premium_emoji_router
+from .gift_stickers import router as gift_stickers_router
 from . import gifts, payments
 from .rate_limit import RateLimiter
 from .schemas import TelegramAuthRequest, OrderCreate, TopupCreate
@@ -70,6 +71,7 @@ app = FastAPI(
 settings = get_settings()
 app.include_router(admin_router)
 app.include_router(premium_emoji_router)
+app.include_router(gift_stickers_router)
 
 
 @app.middleware("http")
