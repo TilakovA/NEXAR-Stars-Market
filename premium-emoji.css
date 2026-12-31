@@ -1,0 +1,26 @@
+/* =========================================================
+   PREMIUM EMOJI VA ADMIN TANLASH PANELI
+   ========================================================= */
+
+.nxg-art .nxe-play, .nxe-item .nxe-play { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+
+.nxe-admin { margin-top: 10px; }
+.nxe-toggle { width: 100%; padding: 8px 10px; border: 1px dashed #9fb6da; border-radius: 12px; background: transparent; color: inherit; font: 700 11px Inter, system-ui, sans-serif; cursor: pointer; }
+.nxe-body[hidden], .nxe-hide[hidden] { display: none; }
+
+.nxe-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-content: start; height: 176px; margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; }
+.nxe-item { width: 100%; height: 52px; min-width: 0; padding: 5px; border: 1.5px solid #d8e2f1; border-radius: 12px; background: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nxe-item.on { border-color: #315d91; background: #dce9fc; box-shadow: 0 0 0 1px #315d91 inset; }
+
+.nxe-status { margin: 7px 0; font-size: 11px; text-align: center; }
+.nxe-actions { display: flex; gap: 8px; }
+.nxe-actions button { flex: 1; padding: 9px; border-radius: 12px; font: 700 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.nxe-publish { border: 0; background: #315d91; color: #fff; }
+.nxe-publish:disabled { opacity: .45; cursor: default; }
+.nxe-hide { border: 1.5px solid #b9cbe8; background: transparent; color: inherit; }
+
+body.dark .nxe-toggle { border-color: #4b6891; }
+body.dark .nxe-item { background: #172943; border-color: #405575; }
+body.dark .nxe-item.on { background: #304665; border-color: #9cc8ff; box-shadow: 0 0 0 1px #9cc8ff inset; }
+body.dark .nxe-publish { background: #3d6fb5; }
+body.dark .nxe-hide { border-color: #4b6891; }

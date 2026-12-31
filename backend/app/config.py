@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     # Vergul bilan ajratilgan origin'lar (faqat sxema va domen, yo'lsiz).
     cors_origins: str = "https://tilakova.github.io"
     stars_price_uzs: int = 220
+    # Premium kartalaridagi emoji shu paketdan olinadi (t.me/addemoji/...).
+    premium_emoji_set: str = "DMJEmojiPremium"
     api_host: str = "0.0.0.0"
     api_port: int = 8000
     telegram_auth_max_age: int = 3600

@@ -1478,6 +1478,7 @@
     updatePremiumManualInfo();
     // Animatsiyali kartalar (gift-ui.js), faqat ko‘rinish.
     window.NexarGiftUI?.showPremium(durationSelect, catalog?.premium_options);
+    window.NexarPremiumEmoji?.show(durationSelect, { base: API_BASE, initData: tg?.initData });
     targetInput.focus();
   }
 
