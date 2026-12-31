@@ -1476,6 +1476,8 @@
     durationSelect.hidden = false;
     fillCatalog(durationSelect, (catalog?.premium_options || []).filter(x => x.available && Number(x.price_uzs)>0).map(x => ({id:String(x.duration_months),label:x.duration_months+" oy — "+Number(x.price_uzs).toLocaleString("uz-UZ")+" UZS",price:x.price_uzs})), "Muddatni tanlang", () => catalogPrice(durationSelect), false);
     updatePremiumManualInfo();
+    // Animatsiyali kartalar (gift-ui.js), faqat ko‘rinish.
+    window.NexarGiftUI?.showPremium(durationSelect, catalog?.premium_options);
     targetInput.focus();
   }
 

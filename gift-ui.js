@@ -1,6 +1,6 @@
 /* =========================================================
-   GIFT KO‘RINISHI (faqat dizayn)
-   Gift oynasidagi ro‘yxat o‘rniga animatsiyali katakchalar chiqaradi.
+   GIFT VA PREMIUM KO‘RINISHI (faqat dizayn)
+   Gift va Premium oynasidagi ro‘yxat o‘rniga animatsiyali katakchalar chiqaradi.
    Xarid mexanizmi app.js da qoladi: katakcha bosilganda o‘sha
    yashirin <select> qiymati o‘zgaradi. Rasmlar o‘zimizniki.
    ========================================================= */
@@ -50,6 +50,7 @@
     <linearGradient id="nxg-white" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bccbe2"/></linearGradient>
     <linearGradient id="nxg-bottle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a9c6a"/><stop offset="1" stop-color="#103b27"/></linearGradient>
     <linearGradient id="nxg-violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfa6ff"/><stop offset="1" stop-color="#6b45d3"/></linearGradient>
+    <clipPath id="nxg-crown"><path d="M16 78 12 28l22 20 16-32 16 32 22-20-4 50Z"/></clipPath>
     <clipPath id="nxg-cup"><path d="M26 14H74V34C74 49 63 60 50 60S26 49 26 34Z"/></clipPath>
   </defs>
 </svg>`;
@@ -223,6 +224,57 @@
     ${spark(14, 18, 0, 1, "#7fd0ff")}${spark(86, 62, .9, .8, "#7fd0ff")}${spark(84, 14, 1.5, .7)}`
   };
 
+  // ---------- Premium muddatlari uchun rasmlar ----------
+  const PREMIUM_ART = { 1: "medal", 3: "crystal", 6: "crown", 12: "royal" };
+
+  ART.medal = `
+    <g class="a-swing" style="transform-origin:50px 6px">
+      <path d="M27 6h19l12 40H42Z" fill="url(#nxg-blue)"/>
+      <path d="M73 6H54L42 46h16Z" fill="url(#nxg-violet)"/>
+      <circle cx="50" cy="65" r="27" fill="url(#nxg-gold)"/>
+      <circle cx="50" cy="65" r="20" fill="url(#nxg-white)"/>
+      <path d="m50 51 4.200 8.800 9.600 1.200-7 6.700 1.800 9.500L50 72.500l-8.600 4.700 1.800-9.500-7-6.700 9.600-1.200Z" fill="url(#nxg-blue)"/>
+    </g>
+    ${spark(14, 42, 0, .8)}${spark(87, 76, 1, .7)}`;
+
+  ART.crystal = `
+    <ellipse class="a-shadow" style="transform-origin:50px 93px" cx="50" cy="93" rx="28" ry="3.500" fill="#1d3456" opacity=".16"/>
+    <g class="a-float">
+      <path d="M50 8 66 28v46L50 88 34 74V28Z" fill="url(#nxg-violet)"/>
+      <path class="a-shimmer" d="M50 8 34 28v46l16 14Z" fill="#fff"/>
+      <path d="M24 44 37 54v26l-11 8-11-10V55Z" fill="url(#nxg-blue)"/>
+      <path d="M76 44 63 54v26l11 8 11-10V55Z" fill="url(#nxg-pink)"/>
+      <path d="M50 8v80M34 28l16 10 16-10M24 44l2 44M76 44l-2 44" stroke="#fff" stroke-opacity=".55" stroke-width="1.500" fill="none"/>
+    </g>
+    ${spark(16, 24, 0, 1, "#b79bff")}${spark(85, 28, .9, .9, "#ff8fc0")}${spark(78, 10, 1.4, .5)}`;
+
+  ART.crown = `
+    <g class="a-hop">
+      <path d="M16 78 12 28l22 20 16-32 16 32 22-20-4 50Z" fill="url(#nxg-gold)"/>
+      <circle cx="12" cy="27" r="5" fill="url(#nxg-gold)"/><circle cx="50" cy="15" r="6" fill="url(#nxg-gold)"/><circle cx="88" cy="27" r="5" fill="url(#nxg-gold)"/>
+      <rect x="15" y="74" width="70" height="13" rx="5" fill="#eb9a12"/>
+      <g clip-path="url(#nxg-crown)"><path class="a-shine" d="M34 10h11L31 90H20Z" fill="#fff" opacity=".45"/></g>
+      <circle cx="50" cy="61" r="7" fill="url(#nxg-red)"/><circle cx="30" cy="65" r="4.500" fill="url(#nxg-blue)"/><circle cx="70" cy="65" r="4.500" fill="url(#nxg-blue)"/>
+    </g>
+    ${spark(22, 12, 0, .8)}${spark(80, 8, 1, .7)}`;
+
+  ART.royal = `
+    <g class="a-spin" style="transform-origin:50px 52px">
+      ${Array.from({ length: 12 }, (_, i) =>
+        `<path d="M50 52 45 2h10Z" fill="#ffc83d" opacity=".28" transform="rotate(${i * 30} 50 52)"/>`).join("")}
+    </g>
+    <g class="a-hop">
+      <path d="M22 68C17 36 35 24 50 24s33 12 28 44Z" fill="url(#nxg-violet)"/>
+      <path d="M18 76 13 37l20 17 17-30 17 30 20-17-5 39Z" fill="url(#nxg-gold)"/>
+      <path d="M50 8 58 18 50 29 42 18Z" fill="url(#nxg-blue)"/>
+      <rect x="17" y="72" width="66" height="15" rx="6" fill="url(#nxg-gold)"/>
+      <path d="m50 73 7 6.500-7 6.500-7-6.500Z" fill="url(#nxg-red)"/>
+      <circle cx="30" cy="79.500" r="4" fill="url(#nxg-blue)"/><circle cx="70" cy="79.500" r="4" fill="url(#nxg-blue)"/>
+      <circle cx="13" cy="36" r="5" fill="url(#nxg-white)"/><circle cx="87" cy="36" r="5" fill="url(#nxg-white)"/>
+      <circle cx="50" cy="56" r="7" fill="url(#nxg-pink)"/>
+    </g>
+    ${spark(16, 16, .2, .9)}${spark(85, 18, 1.1, 1)}${spark(90, 66, .6, .6)}`;
+
   const artKey = (gift) => {
     const byId = BY_ID[String(gift.telegram_id || "")];
     if (byId) return byId;
@@ -266,15 +318,13 @@
     setTimeout(() => box.remove(), 700);
   }
 
-  function show(select, gifts, balance) {
+  function mount(select, config) {
     teardown();
 
     const modal = select?.closest(".modal");
-    // app.js bilan bir xil saralash, faqat sotuvdagi giftlar.
-    const list = (gifts || []).filter((g) => g.active && Number(g.price_uzs) > 0);
 
-    // Gift bo‘lmasa eski ko‘rinish o‘zicha qoladi.
-    if (!modal || !list.length) return;
+    // Sotuvda hech narsa bo‘lmasa eski ko‘rinish o‘zicha qoladi.
+    if (!modal || !config.items.length) return;
 
     if (!document.getElementById("nxgDefs")) {
       document.body.insertAdjacentHTML("beforeend", DEFS);
@@ -283,32 +333,30 @@
     const button = modal.querySelector("#modalAction");
     const desc = modal.querySelector("#modalDescription");
     const root = el("div", "nxg");
-    const grid = el("div", "nxg-grid");
+    const grid = el("div", "nxg-grid " + (config.layout || ""));
 
-    root.append(el("span", "nxg-label", "Sovg‘ani tanlang"), grid);
+    root.append(el("span", "nxg-label", config.title), grid);
     grid.setAttribute("role", "radiogroup");
-    grid.setAttribute("aria-label", "Sovg‘ani tanlang");
+    grid.setAttribute("aria-label", config.title);
 
-    list.forEach((gift, index) => {
+    config.items.forEach((item, index) => {
       const tile = el("button", "nxg-tile");
-      const stars = Number(gift.price_stars) || 0;
       const art = el("span", "nxg-art");
 
       tile.type = "button";
-      tile.dataset.id = String(gift.id);
+      tile.dataset.id = item.id;
       tile.setAttribute("role", "radio");
       tile.setAttribute("aria-checked", "false");
-      tile.setAttribute(
-        "aria-label",
-        gift.name + (stars ? ", " + stars + " Stars" : "") + ", " + money(gift.price_uzs)
-      );
+      tile.setAttribute("aria-label", item.aria);
       tile.style.setProperty("--d", (-index * 0.37).toFixed(2) + "s");
       art.innerHTML =
-        `<svg viewBox="0 0 100 100" aria-hidden="true">${ART[artKey(gift)]}</svg>`;
+        `<svg viewBox="0 0 100 100" aria-hidden="true">${ART[item.art]}</svg>`;
 
       tile.append(art);
-      if (stars) tile.append(el("span", "nxg-stars", "⭐ " + stars));
-      tile.append(el("span", "nxg-price", money(gift.price_uzs)));
+      if (item.name) tile.append(el("span", "nxg-name", item.name));
+      if (item.badge) tile.append(el("span", "nxg-stars", item.badge));
+      tile.append(el("span", "nxg-price", money(item.price)));
+      if (item.tag) tile.append(el("span", "nxg-tag", item.tag));
 
       tile.addEventListener("click", () => {
         select.value = tile.dataset.id;
@@ -319,9 +367,9 @@
       grid.append(tile);
     });
 
-    if (balance !== undefined && balance !== null) {
+    if (config.balance !== undefined && config.balance !== null) {
       const line = el("div", "nxg-balance");
-      line.append(el("span", "", "Balansingiz"), el("b", "", money(balance)));
+      line.append(el("span", "", "Balansingiz"), el("b", "", money(config.balance)));
       root.append(line);
     }
 
@@ -337,17 +385,14 @@
     // Tugma yozuvi: app.js uni qayta yozsa ham tanlangan narx ko‘rinadi.
     function label() {
       if (!button || button.disabled || select.hidden) return;
-      const gift = list.find((g) => String(g.id) === select.value);
-      const text = gift ? "Sotib olish — " + money(gift.price_uzs) : "Buyurtma berish";
+      const item = config.items.find((i) => i.id === select.value);
+      const text = item ? config.action + " — " + money(item.price) : "Buyurtma berish";
       if (button.textContent !== text) button.textContent = text;
     }
 
     // Narx katakchada ko‘rinadi; xatolik matnlari esa yashirilmaydi.
     function quiet() {
-      desc?.classList.toggle(
-        "nxg-quiet",
-        /^(Narxi:|Hozircha mavjud emas|Username va sovg)/.test(desc.textContent)
-      );
+      desc?.classList.toggle("nxg-quiet", config.quiet.test(desc.textContent));
     }
 
     const watch = (target, options, callback) => {
@@ -382,5 +427,52 @@
     quiet();
   }
 
-  window.NexarGiftUI = { show };
+  // app.js bilan bir xil saralash, faqat sotuvdagi giftlar.
+  function show(select, gifts, balance) {
+    mount(select, {
+      title: "Sovg‘ani tanlang",
+      action: "Sotib olish",
+      quiet: /^(Narxi:|Hozircha mavjud emas|Username va sovg)/,
+      balance,
+      items: (gifts || [])
+        .filter((g) => g.active && Number(g.price_uzs) > 0)
+        .map((g) => {
+          const stars = Number(g.price_stars) || 0;
+          return {
+            id: String(g.id),
+            art: artKey(g),
+            price: g.price_uzs,
+            badge: stars ? "⭐ " + stars : "",
+            aria: g.name + (stars ? ", " + stars + " Stars" : "") + ", " + money(g.price_uzs)
+          };
+        })
+    });
+  }
+
+  // Premium balansdan yechilmaydi (buyurtma sifatida ketadi), shuning
+  // uchun bu yerda balans ko‘rsatilmaydi.
+  function showPremium(select, options) {
+    mount(select, {
+      title: "Muddatni tanlang",
+      layout: "nxg-two",
+      action: "Buyurtma berish",
+      quiet: /^(Narxi:|Hozircha mavjud emas|Muddatni tanlang|Username va obuna)/,
+      items: (options || [])
+        .filter((o) => o.available && Number(o.price_uzs) > 0)
+        .map((o) => {
+          const months = Number(o.duration_months);
+          const tag = months === 1 ? "Admin orqali" : "";
+          return {
+            id: String(months),
+            art: PREMIUM_ART[months] || "crown",
+            name: months + " oy",
+            price: o.price_uzs,
+            tag,
+            aria: months + " oy, " + money(o.price_uzs) + (tag ? ", " + tag : "")
+          };
+        })
+    });
+  }
+
+  window.NexarGiftUI = { show, showPremium };
 })();
