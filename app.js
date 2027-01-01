@@ -1390,7 +1390,6 @@
     }
 
     updateStarsPrice();
-    targetInput.focus();
   }
 
   // ==========================================
@@ -1522,7 +1521,6 @@
     // Animatsiyali kartalar (gift-ui.js), faqat ko‘rinish.
     window.NexarGiftUI?.showPremium(durationSelect, catalog?.premium_options);
     window.NexarPremiumEmoji?.show(durationSelect, { base: API_BASE, initData: tg?.initData });
-    targetInput.focus();
   }
 
   function openGiftModal() {
@@ -1543,7 +1541,6 @@
     // Animatsiyali katakchalar (gift-ui.js), faqat ko‘rinish.
     window.NexarGiftUI?.show(giftInput, catalog?.gifts, currentUser?.balance_uzs);
     window.NexarGiftStickers?.show(giftInput, catalog?.gifts, { base: API_BASE, initData: tg?.initData });
-    targetInput.focus();
   }
 
   function openBoostModal() {
@@ -1567,7 +1564,6 @@
     amountInput.min = "1";
     amountInput.max = "100";
     amountInput.placeholder = "Masalan: 10";
-    targetInput.focus();
   }
 
   // ==========================================
