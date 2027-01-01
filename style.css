@@ -455,3 +455,219 @@ body:has(.nav-item[data-tab="home"].active) .eyebrow{display:none}
 body:has(.nav-item[data-tab="home"].active) .brand-copy strong{display:block;font-size:12px;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.dark:has(.nav-item[data-tab="home"].active) .brand-mark{background:linear-gradient(145deg,#3a567f,#263e66)}
 body.dark:has(.nav-item[data-tab="home"].active) .brand-copy strong span{color:#9cc8ff}
+
+
+
+/* =========================================
+   NEXAR PREMIUM HEADER — 2027
+   Reference image inspired layout
+   Balance card and application logic untouched
+========================================= */
+
+body:has(.nav-item[data-tab="home"].active) .topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 4px 27px;
+}
+
+body:has(.nav-item[data-tab="home"].active) .brand-chip {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 12px;
+  padding: 7px 17px 7px 7px;
+  border: 1px solid rgba(255,255,255,.95);
+  border-radius: 999px;
+  background: rgba(255,255,255,.88);
+  box-shadow: 0 9px 25px rgba(65,85,125,.09);
+}
+
+body:has(.nav-item[data-tab="home"].active) .brand-mark {
+  flex: none;
+  width: 47px;
+  height: 47px;
+  border-radius: 50%;
+  background: #142b4b;
+  color: white;
+  font-size: 24px;
+  box-shadow: none;
+}
+
+body:has(.nav-item[data-tab="home"].active) .brand-copy {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+body:has(.nav-item[data-tab="home"].active) .eyebrow {
+  display: none;
+}
+
+body:has(.nav-item[data-tab="home"].active) .brand-copy strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(10px, 3.4vw, 15px);
+  letter-spacing: .45px;
+  color: #17233b;
+}
+
+body:has(.nav-item[data-tab="home"].active) .brand-copy strong span {
+  color: #66758b;
+  font-weight: 500;
+}
+
+/* NS circular support mark */
+.nexar-support-mark {
+  position: relative;
+  display: none;
+  flex: none;
+  width: 53px;
+  height: 53px;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid #26bba9;
+  border-radius: 50%;
+  background: linear-gradient(145deg,#42d7c1,#19ad9e);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow:
+    0 0 0 3px rgba(38,187,169,.18),
+    inset 0 0 0 2px rgba(255,255,255,.65);
+}
+
+body:has(.nav-item[data-tab="home"].active) .nexar-support-mark {
+  display: flex;
+}
+
+.nexar-support-mark i {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 19px;
+  height: 19px;
+  border: 4px solid #eaf0fc;
+  border-radius: 50%;
+  background: #35bf91;
+}
+
+/* Circular theme button */
+body:has(.nav-item[data-tab="home"].active) .theme-toggle {
+  flex: none;
+  width: 53px;
+  height: 53px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.9);
+  border: 1px solid rgba(255,255,255,.95);
+  box-shadow: 0 9px 25px rgba(65,85,125,.09);
+}
+
+body:has(.nav-item[data-tab="home"].active) .theme-toggle svg {
+  width: 25px;
+  height: 25px;
+}
+
+/* Greeting: Salom, Telegram name on one line */
+body:has(.nav-item[data-tab="home"].active) .greeting {
+  display: block;
+  margin: 0 5px 25px;
+}
+
+body:has(.nav-item[data-tab="home"].active) .greeting-copy {
+  width: 100%;
+}
+
+body:has(.nav-item[data-tab="home"].active) .greeting-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 9px;
+  margin: 0 0 7px;
+}
+
+body:has(.nav-item[data-tab="home"].active) .greeting-hello {
+  display: inline;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(25px, 7vw, 37px);
+  font-weight: 400;
+  letter-spacing: -1px;
+}
+
+body:has(.nav-item[data-tab="home"].active") .greeting-title strong {
+  display: inline;
+}
+
+/* Correct selector for dynamic Telegram name */
+body:has(.nav-item[data-tab="home"].active) .greeting-title strong {
+  display: inline;
+  font-size: clamp(23px, 6.5vw, 35px);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -.9px;
+  overflow-wrap: anywhere;
+}
+
+body:has(.nav-item[data-tab="home"].active) .greeting-subtitle {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* Telegram avatar hidden only in home greeting.
+   Telegram user data and JS remain untouched. */
+body:has(.nav-item[data-tab="home"].active) .greeting .avatar-frame {
+  display: none;
+}
+
+/* Dark theme */
+body.dark:has(.nav-item[data-tab="home"].active) .brand-chip,
+body.dark:has(.nav-item[data-tab="home"].active) .theme-toggle {
+  background: rgba(31,47,72,.9);
+  border-color: rgba(150,175,210,.2);
+}
+
+body.dark:has(.nav-item[data-tab="home"].active) .brand-copy strong {
+  color: #edf3ff;
+}
+
+body.dark:has(.nav-item[data-tab="home"].active) .brand-copy strong span {
+  color: #9cabc3;
+}
+
+body.dark .nexar-support-mark i {
+  border-color: #17253b;
+}
+
+/* Small screens */
+@media(max-width:360px) {
+  body:has(.nav-item[data-tab="home"].active) .topbar {
+    gap: 8px;
+  }
+
+  body:has(.nav-item[data-tab="home"].active) .brand-chip {
+    gap: 7px;
+    padding-right: 8px;
+  }
+
+  body:has(.nav-item[data-tab="home"].active) .brand-mark {
+    width: 39px;
+    height: 39px;
+    font-size: 20px;
+  }
+
+  .nexar-support-mark,
+  body:has(.nav-item[data-tab="home"].active) .theme-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  body:has(.nav-item[data-tab="home"].active) .greeting {
+    margin-bottom: 22px;
+  }
+}
