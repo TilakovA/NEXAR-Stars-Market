@@ -251,6 +251,9 @@
   let recipientTimer = null;
   let recipientRequest = 0;
   let currentService = null;
+  let modalService = null; // ochiq turgan xizmat oynasi
+  let catalogRefresh = null; // ketayotgan katalog so‘rovi
+  let authRequest = null; // ketayotgan kirish so‘rovi
   let durationLabel = null;
   let durationSelect = null;
   let giftLabel = null;
@@ -390,6 +393,7 @@
     compactHeader = false,
     onAction = closeModal
   }) {
+    modalService = null;
     setText("modalTitle", title);
     setText("modalDescription", description);
     setModalSymbol(symbol, serviceId);
@@ -1187,6 +1191,7 @@
   }
 
   async function createPremiumOrder() {
+    await catalogRefresh; // narx yangilanib bo‘lsin
     if (premiumConfirmOpen || !canSubmitOrder()) return;
 
     const target = readUsernameTarget();
@@ -1277,6 +1282,7 @@
   }
 
   async function createGiftOrder() {
+    await catalogRefresh; // narx yangilanib bo‘lsin
     if (giftConfirmOpen || !canSubmitOrder()) return;
 
     const target = readUsernameTarget();
@@ -1711,11 +1717,16 @@
     );
   }
 
-  async function openService(serviceId) {
-    const service = services[serviceId];
-    if (!service) return;
+  // Bir vaqtda bitta katalog so‘rovi ketadi.
+  function refreshCatalog() {
+    if (!catalogRefresh) {
+      catalogRefresh = loadCatalog().finally(() => { catalogRefresh = null; });
+    }
+    return catalogRefresh;
+  }
 
-    if (isAuthenticated && !(await loadCatalog())) return;
+  function showService(serviceId) {
+    const service = services[serviceId];
 
     // Katalog yuklanmasa formani to'smaymiz: yakuniy tekshiruv serverda.
     if (catalog && !isServiceAvailable(serviceId)) {
@@ -1726,10 +1737,62 @@
         serviceId,
         actionLabel: "Tushunarli"
       });
-      return;
+    } else {
+      serviceOpeners[serviceId]();
     }
 
-    serviceOpeners[serviceId]();
+    if (modal && !modal.hidden) modalService = serviceId;
+  }
+
+  // Oynada ko‘rinadigan narsalar: o‘zgargan bo‘lsagina qayta chiziladi.
+  function serviceSnapshot(serviceId) {
+    return JSON.stringify([
+      isServiceAvailable(serviceId),
+      serviceId === "premium" ? catalog?.premium_options : null,
+      serviceId === "gift" ? catalog?.gifts : null
+    ]);
+  }
+
+  // Yozilgan va tanlangan qiymatlarni saqlab, oynani yangilaydi.
+  function redrawService(serviceId) {
+    if (!modal || modal.hidden || modalService !== serviceId || isSubmittingOrder) return;
+
+    const fields = [
+      [targetInput, "input"],
+      [amountInput, "input"],
+      [durationSelect, "change"],
+      [giftInput, "change"]
+    ].map(([field, event]) => [field, event, field && !field.hidden ? field.value : ""]);
+
+    showService(serviceId);
+
+    fields.forEach(([field, event, value]) => {
+      if (!field || field.hidden || !value) return;
+      field.value = value;
+      field.dispatchEvent(new Event(event, { bubbles: true }));
+    });
+  }
+
+  // Oyna oxirgi ma’lum katalog bilan darrov ochiladi, yangisi orqada olinadi.
+  async function openService(serviceId) {
+    if (!services[serviceId]) return;
+
+    // Ilova endi ochilgan bo‘lsa, xato chiqarmay kirishni kutamiz.
+    if (!isAuthenticated && authRequest) await authRequest;
+
+    const first = isAuthenticated && !catalog;
+    if (first && !(await refreshCatalog())) return;
+
+    showService(serviceId);
+
+    if (!isAuthenticated || first) return;
+
+    const shown = serviceSnapshot(serviceId);
+
+    if (await refreshCatalog()) {
+      if (serviceSnapshot(serviceId) !== shown) redrawService(serviceId);
+      else updateStarsPrice();
+    }
   }
 
   document.querySelectorAll("[data-service]").forEach((button) => {
@@ -2221,7 +2284,7 @@
       renderShopPage();
 
       if (!catalog) {
-        await loadCatalog();
+        await refreshCatalog();
         if (activeTab === "shop" && catalog) renderShopPage();
       }
     } else if (tab === "history") {
@@ -2248,23 +2311,27 @@
   async function initializeApp() {
     console.log("NEXAR Stars Market starting...");
 
-    await Promise.all([
-      loadCatalog(),
+    const market = Promise.all([
+      refreshCatalog(),
       loadStats()
     ]);
 
     if (tg?.initData) {
-      // Emoji va giftlar oldindan yuklanadi: oyna ochilganda tayyor turadi.
-      const media = { base: API_BASE, initData: tg.initData };
-      window.NexarPremiumEmoji?.preload(media);
-      window.NexarGiftStickers?.preload(catalog?.gifts, media);
-
-      const authenticated = await authenticateTelegram();
+      // Kirish katalogni kutmaydi: ikkalasi birga ketadi.
+      authRequest = authenticateTelegram();
+      const authenticated = await authRequest;
 
       if (authenticated) {
         await loadOrders();
         console.log("NEXAR application is ready.");
       }
+
+      // Emoji va giftlar asosiy ma’lumotdan keyin yuklanadi,
+      // ilova ochilishini sekinlashtirmaydi.
+      await market;
+      const media = { base: API_BASE, initData: tg.initData };
+      window.NexarPremiumEmoji?.preload(media);
+      window.NexarGiftStickers?.preload(catalog?.gifts, media);
     } else {
       console.log("Mini App Telegram ichidan ochilmagan.");
     }

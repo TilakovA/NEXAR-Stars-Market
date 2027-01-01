@@ -102,7 +102,8 @@
     const tools = window.NexarSticker;
     const id = mine.ids.get(tile.dataset.id);
     const format = mine.formats.get(tile);
-    tools.asset(mine.api, file(id), format, true, true).then((data) => {
+    tools.asset(mine.api, file(id), format, true, true).then(async (data) => {
+      await tools.turn();
       if (scene !== mine || mine.players.has(tile) || !mine.formats.has(tile)) return;
       mine.players.set(tile, tools.draw(box(tile), format, data));
     }).catch(() => tools.release(box(tile))); // o‘z rasmimiz qoladi

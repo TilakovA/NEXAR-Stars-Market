@@ -201,6 +201,67 @@
     release(box);
   }
 
+  // ---------- Animatsiyalarni yuritish ----------
+  // Hammasini bitta hisoblagich yuritadi: har biri sekundiga ko‘pi bilan 30 kadr.
+  // Kadrga ajratilgan vaqt tugasa, qolganlari keyingisida chiziladi,
+  // shunda sekin telefonda ham bosishlar kechikmaydi.
+  const STEP = 1000 / 30;
+  const BUDGET = 7; // ms
+  const playing = new Set();
+  let frame = 0;
+
+  function tick(now) {
+    frame = 0;
+    const start = performance.now();
+    const due = [...playing]
+      .filter((item) => now - item.drawn >= STEP - 4 && !item.holder.closest("[hidden]"))
+      .sort((a, b) => a.drawn - b.drawn); // eng ko‘p kutgani birinchi
+    for (const item of due) {
+      item.render(now);
+      if (performance.now() - start >= BUDGET) break;
+    }
+    loop();
+  }
+
+  function loop() {
+    if (!frame && playing.size) frame = requestAnimationFrame(tick);
+  }
+
+  function lottiePlayer(holder, animation) {
+    let elapsed = 0;
+    let since = 0;
+    const item = {
+      holder,
+      drawn: 0,
+      render(now) {
+        item.drawn = now;
+        const seconds = (elapsed + Math.max(0, now - since)) / 1000;
+        animation.goToAndStop((seconds * animation.frameRate) % animation.totalFrames, true);
+      }
+    };
+    return {
+      play() {
+        if (still || playing.has(item)) return;
+        since = performance.now();
+        playing.add(item);
+        loop();
+      },
+      pause() {
+        if (playing.delete(item)) elapsed += performance.now() - since;
+      },
+      destroy() {
+        playing.delete(item);
+        animation.destroy();
+      }
+    };
+  }
+
+  // Animatsiya yasash og‘ir ish: navbat bilan bir kadrda bittadan,
+  // oyna ochilishi qotib qolmasin.
+  let line = Promise.resolve();
+  const turn = () => (line = line.then(() =>
+    new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))));
+
   // box ichiga emojini qo‘yadi; qaytgan obyekt bilan to‘xtatiladi.
   function draw(box, format, data) {
     if (!box.nxsOriginal) box.nxsOriginal = [...box.childNodes];
@@ -212,13 +273,11 @@
       const animationData = JSON.parse(data.text);
       box.replaceChildren(holder);
       const animation = window.lottie.loadAnimation({
-        container: holder, renderer: "svg", loop: true, autoplay: !still, animationData
+        container: holder, renderer: "svg", loop: true, autoplay: false, animationData
       });
-      return {
-        play: () => { if (!still) animation.play(); },
-        pause: () => animation.pause(),
-        destroy: () => animation.destroy()
-      };
+      const player = lottiePlayer(holder, animation);
+      player.play();
+      return player;
     }
 
     if (format === "video") {
@@ -440,5 +499,5 @@
 
   window.NexarPremiumEmoji = { show, preload };
   // gift-stickers.js ham ishlatadi.
-  window.NexarSticker = { request, info, asset, draw, hold, release, restore, recall, remember, WAIT_LIMIT };
+  window.NexarSticker = { request, info, asset, draw, turn, hold, release, restore, recall, remember, WAIT_LIMIT };
 })();
