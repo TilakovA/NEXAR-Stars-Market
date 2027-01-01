@@ -1169,17 +1169,50 @@
   // CREATE PREMIUM, GIFT, BOOST ORDERS
   // ==========================================
 
+  // Premium ham balansdan yechiladi, shuning uchun giftdagi kabi
+  // bitta xarid bitta so'rov raqami bilan ketadi.
+  let premiumRequest = { key: "", id: "" };
+  let premiumConfirmOpen = false;
+
+  function premiumRequestId(key) {
+    if (premiumRequest.key !== key) {
+      premiumRequest = {
+        key,
+        id: Date.now().toString(36) + "-" +
+          Math.random().toString(36).slice(2, 10)
+      };
+    }
+
+    return premiumRequest.id;
+  }
+
   async function createPremiumOrder() {
-    if (!canSubmitOrder()) return;
+    if (premiumConfirmOpen || !canSubmitOrder()) return;
 
     const target = readUsernameTarget();
     if (!target) return;
 
     const durationMonths = Number(durationSelect?.value);
 
-    if (!(catalog?.premium_options || []).some(x => Number(x.duration_months) === durationMonths && x.available && Number(x.price_uzs) > 0)) {
+    const option = (catalog?.premium_options || []).find(x => Number(x.duration_months) === durationMonths && x.available && Number(x.price_uzs) > 0);
+
+    if (!option) {
       showToast("Obuna muddatini tanlang.");
       return;
+    }
+
+    // Faqat server balansdan yechadigan bo'lsa so'raladi.
+    if (catalog?.premium_payment === "balance") {
+      premiumConfirmOpen = true;
+      const confirmed = await confirmAction(
+        "Telegram Premium: " + durationMonths + " oy" +
+        "\nNarxi: " + formatMoney(option.price_uzs) +
+        "\nQabul qiluvchi: @" + target +
+        "\n\nNarx balansingizdan yechiladi. Davom etasizmi?"
+      );
+      premiumConfirmOpen = false;
+
+      if (!confirmed) return;
     }
 
     await submitOrder(
@@ -1187,9 +1220,13 @@
         product: "premium",
         target,
         quantity: 1,
-        duration_months: durationMonths
+        duration_months: durationMonths,
+        request_id: premiumRequestId(target.toLowerCase() + "|" + durationMonths)
       },
-      pendingOrderMessage
+      (result) => {
+        premiumRequest = { key: "", id: "" };
+        return pendingOrderMessage(result);
+      }
     );
   }
 

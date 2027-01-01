@@ -20,9 +20,10 @@ from aiogram.types import (
 
 from sqlalchemy import select, func, update
 
+from . import premium_payments
 from .config import get_settings
 from .database import SessionLocal, init_db
-from .models import User, Order, UserAdminState, AdminSetting
+from .models import User, Order, UserAdminState, AdminSetting, SupportMessage
 
 
 logging.basicConfig(level=logging.INFO)
@@ -205,6 +206,7 @@ async def notify_manual_premium_order(
     customer_telegram_id: int,
     customer_username: str | None,
     customer_name: str,
+    months: int = 1,
 ):
     username = (customer_username or "").strip().lstrip("@")
 
@@ -225,13 +227,15 @@ async def notify_manual_premium_order(
     )
 
     message_text = (
-        "🌟 <b>YANGI 1 OYLIK PREMIUM BUYURTMASI</b>\n\n"
+        f"🌟 <b>YANGI {months} OYLIK PREMIUM BUYURTMASI</b>\n\n"
         f"🆔 Buyurtma: #{order.id}\n"
         f"🆔 Telegram ID: <code>{customer_telegram_id}</code>\n"
         f"📱 Username: @{html.escape(username or 'yo‘q')}\n"
-        f"🎯 Qabul qiluvchi: {html.escape(customer_name or 'Telegram user')}\n"
+        f"👤 Xaridor: {html.escape(customer_name or 'Telegram user')}\n"
+        f"🎯 Qabul qiluvchi: @{html.escape(str(order.target))}\n"
         f"💰 Summa: {order.amount_uzs:,} so‘m\n"
-        "📦 Tarif: 1 oy\n"
+        f"📦 Tarif: {months} oy\n"
+        "✅ TO‘LANDI: mijoz balansidan yechildi.\n"
         "📍 Holat: ⏳ Admin tomonidan bajarilishi kerak.\n\n"
         "Premiumni mijozga olib bergach, admin paneldan "
         "buyurtmani bajarilgan deb belgilang."
@@ -247,7 +251,7 @@ async def notify_manual_premium_order(
             )
         except Exception:
             logging.exception(
-                "1 oylik Premium buyurtmasini adminga yuborib bo‘lmadi."
+                "Premium buyurtmasini adminga yuborib bo‘lmadi."
             )
 
 
@@ -256,6 +260,7 @@ async def notify_order_status_changed(
     order_id: int,
     product: str,
     status: str,
+    refunded_uzs: int = 0,
 ):
     labels = {
         "pending": "⏳ Kutilmoqda",
@@ -271,6 +276,10 @@ async def notify_order_status_changed(
                 f"🆔 Buyurtma: #{order_id}\n"
                 f"📦 Xizmat: {html.escape(str(product))}\n"
                 f"📍 Yangi holat: {labels.get(status, status)}"
+                + (
+                    f"\n💰 {refunded_uzs:,} so‘m balansingizga qaytarildi."
+                    if refunded_uzs else ""
+                )
             ),
             parse_mode="HTML",
         )
@@ -990,18 +999,31 @@ async def reject_test_confirm(callback: CallbackQuery):
         return
 
     async with SessionLocal() as session:
-        result = await session.execute(
-            update(Order)
+        orders = (await session.execute(
+            select(Order)
             .where(
                 Order.status.in_([
                     "pending",
                     "pending_payment",
                 ])
             )
-            .values(status="cancelled")
-        )
+            .order_by(Order.id)
+            .with_for_update()
+        )).scalars().all()
 
-        rejected_count = result.rowcount or 0
+        refunds = []
+
+        for order in orders:
+            order.status = "cancelled"
+            amount = await premium_payments.refund(session, order)
+
+            if amount:
+                customer = await session.get(User, order.user_id)
+                refunds.append(
+                    (customer.telegram_id, order.id, order.product, amount)
+                )
+
+        rejected_count = len(orders)
 
         await session.commit()
 
@@ -1016,6 +1038,11 @@ async def reject_test_confirm(callback: CallbackQuery):
         "Buyurtmalar bazada saqlanib qoldi.",
         reply_markup=admin_keyboard(),
     )
+
+    for telegram_id, order_id, product, amount in refunds:
+        await notify_order_status_changed(
+            telegram_id, order_id, product, "cancelled", refunded_uzs=amount
+        )
 
 
 # ==========================================
@@ -1179,7 +1206,7 @@ async def receive_support_message(message: Message):
     sent = 0
     for admin_id in settings.admins:
         try:
-            await bot.send_message(
+            header = await bot.send_message(
                 admin_id,
                 "🎧 <b>YANGI MIJOZ MUROJAATI</b>\n\n"
                 f"👤 Ism: {html.escape(message.from_user.full_name)}\n"
@@ -1188,11 +1215,13 @@ async def receive_support_message(message: Message):
                 "Javob berish uchun ushbu xabarga Reply qiling.",
                 parse_mode="HTML",
             )
-            await bot.copy_message(
+            await remember_support_message(admin_id, header.message_id, user_id)
+            copied = await bot.copy_message(
                 chat_id=admin_id,
                 from_chat_id=message.chat.id,
                 message_id=message.message_id,
             )
+            await remember_support_message(admin_id, copied.message_id, user_id)
             sent += 1
         except Exception:
             logging.exception("Mijoz murojaatini adminga yuborib bo‘lmadi.")
@@ -1209,23 +1238,44 @@ async def receive_support_message(message: Message):
         )
 
 
-@dp.message(
-    lambda m: (
-        m.chat.type == "private"
-        and m.from_user is not None
-        and m.from_user.id in settings.admins
-        and m.reply_to_message is not None
-        and m.reply_to_message.text is not None
-        and "🆔 Mijoz ID: " in m.reply_to_message.text
-    )
-)
-async def admin_support_reply(message: Message):
-    header = message.reply_to_message.text
-    try:
-        marker = "🆔 Mijoz ID: "
-        customer_id = int(
-            header.split(marker, 1)[1].splitlines()[0].strip()
+# Kimga javob berish matndan o'qilmaydi: ism yoki xabar ichiga boshqa
+# odamning ID'sini yozib, javobni o'sha tomonga burib yuborish mumkin edi.
+async def support_reply_target(message: Message):
+    if not (
+        message.chat.type == "private"
+        and message.from_user is not None
+        and message.from_user.id in settings.admins
+        and message.reply_to_message is not None
+    ):
+        return False
+
+    async with SessionLocal() as session:
+        customer_id = (await session.execute(
+            select(SupportMessage.customer_id).where(
+                SupportMessage.admin_chat_id == message.chat.id,
+                SupportMessage.message_id == message.reply_to_message.message_id,
+            )
+        )).scalar_one_or_none()
+
+    if customer_id is not None:
+        return {"customer_id": customer_id}
+
+    if "🆔 Mijoz ID: " in (message.reply_to_message.text or ""):
+        return {"customer_id": None}
+
+    return False
+
+
+@dp.message(support_reply_target)
+async def admin_support_reply(message: Message, customer_id: int | None):
+    if customer_id is None:
+        await message.reply(
+            "❌ Javob yuborilmadi: bu xabar kimdan kelganini aniqlab "
+            "bo‘lmadi (eski xabar). Mijoz «Yordam» tugmasi orqali qayta yozsin."
         )
+        return
+
+    try:
         await bot.copy_message(
             chat_id=customer_id,
             from_chat_id=message.chat.id,
@@ -1237,6 +1287,23 @@ async def admin_support_reply(message: Message):
         await message.reply(
             "❌ Javob yuborilmadi. Mijoz botni bloklagan bo‘lishi mumkin."
         )
+
+
+async def remember_support_message(
+    admin_chat_id: int,
+    message_id: int,
+    customer_id: int,
+):
+    try:
+        async with SessionLocal() as session:
+            session.add(SupportMessage(
+                admin_chat_id=admin_chat_id,
+                message_id=message_id,
+                customer_id=customer_id,
+            ))
+            await session.commit()
+    except Exception:
+        logging.exception("Yordam xabarini eslab qolib bo‘lmadi.")
 
 
 async def main():

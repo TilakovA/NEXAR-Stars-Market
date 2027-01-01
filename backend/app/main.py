@@ -24,7 +24,7 @@ from .models import User, Order, UserAdminState, AdminSetting
 from .admin_api import router as admin_router, read_catalog_config
 from .premium_emoji import router as premium_emoji_router
 from .gift_stickers import router as gift_stickers_router
-from . import gifts, payments
+from . import gifts, payments, premium_payments
 from .rate_limit import RateLimiter
 from .schemas import TelegramAuthRequest, OrderCreate, TopupCreate
 from .security import validate_telegram_init_data, TelegramAuthError
@@ -446,6 +446,8 @@ async def catalog(
             ),
         },
         "premium_options": premium_options,
+        # Mini App shunga qarab xariddan oldin tasdiq so'raydi.
+        "premium_payment": "balance",
         "gifts": active_gifts,
         "products": [
             {
@@ -514,11 +516,27 @@ async def create_order(
                 detail="Bu Premium muddati hozircha mavjud emas.",
             )
 
-        amount = price
-        note = (
-            f"Telegram Premium muddati: "
-            f"{payload.duration_months} oy."
+        # Narx balansdan yechiladi, pul yetmasa buyurtma ochilmaydi.
+        order, created = await premium_payments.purchase(
+            db,
+            user,
+            price=price,
+            target=payload.target,
+            months=payload.duration_months,
+            request_id=payload.request_id,
         )
+
+        if created:
+            await notify_order_created(user.telegram_id, order)
+            await notify_manual_premium_order(
+                order=order,
+                customer_telegram_id=user.telegram_id,
+                customer_username=user.username,
+                customer_name=user.first_name,
+                months=payload.duration_months,
+            )
+
+        return order_response(order)
 
     elif payload.product == "gift":
         config = await read_catalog_config(db)
@@ -572,16 +590,6 @@ async def create_order(
     await db.refresh(order)
 
     await notify_order_created(user.telegram_id, order)
-
-    # Faqat 1 oylik Premium admin tomonidan qo'lda bajariladi.
-    # 3, 6 va 12 oylik tariflar oqimiga tegilmaydi.
-    if payload.product == "premium" and payload.duration_months == 1:
-        await notify_manual_premium_order(
-            order=order,
-            customer_telegram_id=user.telegram_id,
-            customer_username=user.username,
-            customer_name=user.first_name,
-        )
 
     return order_response(order)
 

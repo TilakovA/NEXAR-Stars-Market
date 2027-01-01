@@ -464,3 +464,69 @@ class Topup(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+
+
+# ==========================================
+# PREMIUM TO'LOVI
+# ==========================================
+
+class OrderPayment(Base):
+    """Balansdan to'langan buyurtma. Yozuv yo'q bo'lsa, pul olinmagan."""
+
+    __tablename__ = "order_payments"
+
+    order_id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=False,
+    )
+
+    # "<user_id>:<request_id>": bitta so'rov ikki marta yechilmaydi.
+    request_key: Mapped[str | None] = mapped_column(
+        String(96),
+        unique=True,
+        nullable=True,
+    )
+
+    # paid | refunded
+    state: Mapped[str] = mapped_column(
+        String(16),
+        default="paid",
+    )
+
+
+# ==========================================
+# YORDAM CHATI
+# ==========================================
+
+class SupportMessage(Base):
+    """Adminga borgan har bir xabar qaysi mijozniki ekani."""
+
+    __tablename__ = "support_messages"
+
+    __table_args__ = (
+        UniqueConstraint("admin_chat_id", "message_id"),
+    )
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    admin_chat_id: Mapped[int] = mapped_column(
+        BigInteger,
+    )
+
+    message_id: Mapped[int] = mapped_column(
+        BigInteger,
+    )
+
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+    )

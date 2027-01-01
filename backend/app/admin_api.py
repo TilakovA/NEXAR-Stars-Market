@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import wallet
+from . import premium_payments, wallet
 from .config import get_settings
 from .database import get_db
 from .models import (
@@ -234,11 +234,26 @@ async def update_order_status(
     admin_id: int = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    order = (await db.execute(select(Order).where(Order.id == order_id))).scalar_one_or_none()
+    # FOR UPDATE: bir vaqtdagi ikki o'zgarish navbat bilan bajarilsin.
+    order = (await db.execute(
+        select(Order).where(Order.id == order_id).with_for_update()
+    )).scalar_one_or_none()
     if order is None:
         raise HTTPException(status_code=404, detail="Buyurtma topilmadi.")
 
     old_status = order.status
+
+    if payload.status != "cancelled" and await premium_payments.is_refunded(db, order.id):
+        raise HTTPException(
+            status_code=409,
+            detail="Bu buyurtmaning puli qaytarilgan, holatini o‘zgartirib bo‘lmaydi.",
+        )
+
+    refunded = 0
+
+    if payload.status == "cancelled":
+        refunded = await premium_payments.refund(db, order)
+
     order.status = payload.status
     if payload.note is not None:
         order.note = payload.note
@@ -248,7 +263,8 @@ async def update_order_status(
     )
     owner = owner_result.scalar_one_or_none()
 
-    await write_audit(db, admin_id, "order_status_changed", "order", f"Order #{order.id}: {old_status} -> {payload.status}")
+    await write_audit(db, admin_id, "order_status_changed", "order", f"Order #{order.id}: {old_status} -> {payload.status}"
+        + (f" (qaytarildi: {refunded} so‘m)" if refunded else ""))
     await db.commit()
     await db.refresh(order)
 
@@ -259,6 +275,7 @@ async def update_order_status(
             order.id,
             order.product,
             order.status,
+            refunded_uzs=refunded,
         )
 
     return {"success": True, "id": order.id, "status": order.status}
