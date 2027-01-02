@@ -446,14 +446,16 @@ body.dark .tab-info-row {
     display: none !important;
 }
 
-/* Bosh sahifa tepasi: faqat "Asosiy" bo‘limida */
-body:has(.nav-item[data-tab="home"].active) .topbar{justify-content:space-between}
+/* Tepadagi brend yozuvi: hamma bo‘limda bir xil */
+.topbar{justify-content:space-between}
+.brand-chip{display:flex;align-items:center;gap:9px;min-width:0;padding:4px 15px 4px 4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);box-shadow:var(--shadow)}
+.brand-mark{flex:none;width:33px;height:33px;border-radius:50%;font-size:17px;box-shadow:none}
+.brand-copy{display:block;flex:0 1 auto;min-width:0}
+.eyebrow{display:none}
+.brand-copy strong{display:block;font-size:12px;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.dark .brand-mark{background:linear-gradient(145deg,#3a567f,#263e66)}
+body.dark .brand-copy strong span{color:#9cc8ff}
+@media(max-width:350px){.topbar{gap:6px}.brand-chip{gap:6px;padding-right:9px}.brand-copy strong{font-size:10.5px;letter-spacing:0}}
+
+/* Faqat "Asosiy" bo‘limida: kichik rasm uchun joy */
 body:has(.nav-item[data-tab="home"].active) .topbar .icon-button{flex:none;margin-left:53px}
-body:has(.nav-item[data-tab="home"].active) .brand-chip{display:flex;align-items:center;gap:9px;min-width:0;padding:4px 15px 4px 4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);box-shadow:var(--shadow)}
-body:has(.nav-item[data-tab="home"].active) .brand-mark{flex:none;width:33px;height:33px;border-radius:50%;font-size:17px;box-shadow:none}
-body:has(.nav-item[data-tab="home"].active) .brand-copy{display:block;flex:0 1 auto;min-width:0}
-body:has(.nav-item[data-tab="home"].active) .eyebrow{display:none}
-body:has(.nav-item[data-tab="home"].active) .brand-copy strong{display:block;font-size:12px;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.dark:has(.nav-item[data-tab="home"].active) .brand-mark{background:linear-gradient(145deg,#3a567f,#263e66)}
-body.dark:has(.nav-item[data-tab="home"].active) .brand-copy strong span{color:#9cc8ff}
-@media(max-width:350px){body:has(.nav-item[data-tab="home"].active) .topbar{gap:6px}body:has(.nav-item[data-tab="home"].active) .brand-chip{gap:6px;padding-right:9px}body:has(.nav-item[data-tab="home"].active) .brand-copy strong{font-size:10.5px;letter-spacing:0}}
