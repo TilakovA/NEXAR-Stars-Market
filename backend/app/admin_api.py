@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import premium_payments, wallet
+from . import premium_delivery, premium_payments, wallet
 from .config import get_settings
 from .database import get_db
 from .models import (
@@ -242,6 +242,18 @@ async def update_order_status(
         raise HTTPException(status_code=404, detail="Buyurtma topilmadi.")
 
     old_status = order.status
+
+    if await premium_delivery.is_open(db, order.id):
+        raise HTTPException(
+            status_code=409,
+            detail="Premium avto yuborilmoqda. Bir necha daqiqadan keyin urinib ko‘ring.",
+        )
+
+    if payload.status != "completed" and await premium_delivery.is_delivered(db, order.id):
+        raise HTTPException(
+            status_code=409,
+            detail="Premium yuborib bo‘lingan, holatini o‘zgartirib bo‘lmaydi.",
+        )
 
     if payload.status != "cancelled" and await premium_payments.is_refunded(db, order.id):
         raise HTTPException(
@@ -692,11 +704,16 @@ CATALOG_SETTING_KEY = "catalog_config"
 DEFAULT_CATALOG = {
     "premium_prices": {"1": 0, "3": 0, "6": 0, "12": 0},
     "gifts": [],
+    "boost_price_uzs": 0,
 }
 
 
 class PremiumPricesUpdate(BaseModel):
     prices: dict[str, int]
+
+
+class BoostPriceUpdate(BaseModel):
+    price_uzs: int = Field(ge=0, le=100000000)
 
 
 class GiftCreate(BaseModel):
@@ -723,6 +740,7 @@ async def read_catalog_config(db: AsyncSession) -> dict:
         return {
             "premium_prices": dict(DEFAULT_CATALOG["premium_prices"]),
             "gifts": [],
+            "boost_price_uzs": 0,
         }
 
     try:
@@ -748,9 +766,15 @@ async def read_catalog_config(db: AsyncSession) -> dict:
         except (TypeError, ValueError):
             clean_prices[months] = 0
 
+    try:
+        boost_price = max(0, min(100000000, int(data.get("boost_price_uzs", 0))))
+    except (TypeError, ValueError):
+        boost_price = 0
+
     return {
         "premium_prices": clean_prices,
         "gifts": [gift for gift in gifts if isinstance(gift, dict)],
+        "boost_price_uzs": boost_price,
     }
 
 
@@ -801,6 +825,21 @@ async def update_premium_catalog(
     await db.commit()
 
     return {"success": True, "premium_prices": prices}
+
+
+@router.put("/catalog/boost")
+async def update_boost_price(
+    payload: BoostPriceUpdate,
+    admin_id: int = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    config = await read_catalog_config(db)
+    config["boost_price_uzs"] = payload.price_uzs
+    await save_catalog_config(db, config)
+    await write_audit(db, admin_id, "boost_price_updated", "catalog", str(payload.price_uzs))
+    await db.commit()
+
+    return {"success": True, "boost_price_uzs": payload.price_uzs}
 
 
 @router.post("/catalog/gifts", status_code=201)

@@ -737,14 +737,18 @@
   function updateStarsPrice() {
     if (!amountInput || !pricePreview || !catalog) return;
 
-    // amountInput Boost'da ham ishlatiladi: u yerda narx yo'q.
-    if (currentService !== "stars") {
+    // amountInput Boost'da ham ishlatiladi: narxi bo'lsa u ham hisoblanadi.
+    if (currentService !== "stars" && currentService !== "boost") {
       pricePreview.hidden = true;
       return;
     }
 
     const quantity = Number(amountInput.value);
-    const rate = Number(catalog.stars_price_uzs);
+    const rate = Number(
+      currentService === "boost"
+        ? catalog.boost_price_uzs
+        : catalog.stars_price_uzs
+    );
 
     if (
       !Number.isInteger(quantity) ||
@@ -1163,7 +1167,8 @@
   // ==========================================
 
   async function createStarsOrder() {
-    if (!canSubmitOrder()) return;
+    await catalogRefresh; // narx yangilanib bo‘lsin
+    if (paidConfirmOpen || !canSubmitOrder()) return;
 
     // MUHIM: target va quantity avval olinadi.
     const target = readUsernameTarget();
@@ -1178,6 +1183,29 @@
     ) {
       showToast("Stars miqdori 50 dan 100 000 gacha bo‘lishi kerak.");
       amountInput?.focus();
+      return;
+    }
+
+    // Faqat server balansdan yechadigan bo'lsa so'raladi.
+    if (catalog?.stars_payment === "balance") {
+      const total = quantity * Number(catalog.stars_price_uzs || 0);
+      const confirmed = await confirmPayment([
+        "Telegram Stars: " + formatNumber(quantity) + " ⭐",
+        "Narxi: " + formatMoney(total),
+        "Qabul qiluvchi: @" + target
+      ]);
+
+      if (!confirmed) return;
+
+      await submitOrder(
+        {
+          product: "stars",
+          target,
+          quantity,
+          request_id: paidRequestId("stars|" + target.toLowerCase() + "|" + quantity)
+        },
+        paidResultMessage
+      );
       return;
     }
 
@@ -1198,26 +1226,47 @@
   // CREATE PREMIUM, GIFT, BOOST ORDERS
   // ==========================================
 
-  // Premium ham balansdan yechiladi, shuning uchun giftdagi kabi
-  // bitta xarid bitta so'rov raqami bilan ketadi.
-  let premiumRequest = { key: "", id: "" };
-  let premiumConfirmOpen = false;
+  // Premium, Stars va Boost balansdan yechiladi, shuning uchun giftdagi
+  // kabi bitta xarid bitta so'rov raqami bilan ketadi.
+  let paidRequest = { key: "", id: "" };
+  let paidConfirmOpen = false;
 
-  function premiumRequestId(key) {
-    if (premiumRequest.key !== key) {
-      premiumRequest = {
+  function paidRequestId(key) {
+    if (paidRequest.key !== key) {
+      paidRequest = {
         key,
         id: Date.now().toString(36) + "-" +
           Math.random().toString(36).slice(2, 10)
       };
     }
 
-    return premiumRequest.id;
+    return paidRequest.id;
+  }
+
+  // Pul yechishdan oldin narxni ko'rsatib tasdiq so'raydi.
+  async function confirmPayment(lines) {
+    paidConfirmOpen = true;
+    const confirmed = await confirmAction(
+      lines.join("\n") +
+      "\n\nNarx balansingizdan yechiladi. Davom etasizmi?"
+    );
+    paidConfirmOpen = false;
+    return confirmed;
+  }
+
+  function paidResultMessage(result) {
+    paidRequest = { key: "", id: "" };
+
+    if (result.product === "premium" && result.status === "completed") {
+      return "🌟 Premium yuborildi! Buyurtma #" + result.id;
+    }
+
+    return pendingOrderMessage(result);
   }
 
   async function createPremiumOrder() {
     await catalogRefresh; // narx yangilanib bo‘lsin
-    if (premiumConfirmOpen || !canSubmitOrder()) return;
+    if (paidConfirmOpen || !canSubmitOrder()) return;
 
     const target = readUsernameTarget();
     if (!target) return;
@@ -1233,14 +1282,11 @@
 
     // Faqat server balansdan yechadigan bo'lsa so'raladi.
     if (catalog?.premium_payment === "balance") {
-      premiumConfirmOpen = true;
-      const confirmed = await confirmAction(
-        "Telegram Premium: " + durationMonths + " oy" +
-        "\nNarxi: " + formatMoney(option.price_uzs) +
-        "\nQabul qiluvchi: @" + target +
-        "\n\nNarx balansingizdan yechiladi. Davom etasizmi?"
-      );
-      premiumConfirmOpen = false;
+      const confirmed = await confirmPayment([
+        "Telegram Premium: " + durationMonths + " oy",
+        "Narxi: " + formatMoney(option.price_uzs),
+        "Qabul qiluvchi: @" + target
+      ]);
 
       if (!confirmed) return;
     }
@@ -1251,12 +1297,9 @@
         target,
         quantity: 1,
         duration_months: durationMonths,
-        request_id: premiumRequestId(target.toLowerCase() + "|" + durationMonths)
+        request_id: paidRequestId("premium|" + target.toLowerCase() + "|" + durationMonths)
       },
-      (result) => {
-        premiumRequest = { key: "", id: "" };
-        return pendingOrderMessage(result);
-      }
+      paidResultMessage
     );
   }
 
@@ -1354,7 +1397,8 @@
   }
 
   async function createBoostOrder() {
-    if (!canSubmitOrder()) return;
+    await catalogRefresh; // narx yangilanib bo‘lsin
+    if (paidConfirmOpen || !canSubmitOrder()) return;
 
     const target = normalizeBoostLink(targetInput?.value || "");
 
@@ -1372,10 +1416,40 @@
       return;
     }
 
+    // Boost narxi admin panelda kiritilgan bo'lsa, balansdan yechiladi.
+    if (catalog?.boost_payment === "balance") {
+      const confirmed = await confirmPayment([
+        "Telegram Boost: " + quantity + " ta",
+        "Narxi: " + formatMoney(quantity * Number(catalog.boost_price_uzs || 0)),
+        "Havola: " + target
+      ]);
+
+      if (!confirmed) return;
+
+      await submitOrder(
+        {
+          product: "boost",
+          target,
+          quantity,
+          request_id: paidRequestId("boost|" + target + "|" + quantity)
+        },
+        paidResultMessage
+      );
+      return;
+    }
+
     await submitOrder(
       { product: "boost", target, quantity },
       pendingOrderMessage
     );
+  }
+
+  // Pul yechiladigan xizmatda "demo rejimida" degan eslatma noto'g'ri.
+  function hideDemoNote(serviceId) {
+    if (catalog?.[serviceId + "_payment"] !== "balance") return;
+
+    const footnote = modal?.querySelector(".modal-footnote");
+    if (footnote) footnote.hidden = true;
   }
 
   // ==========================================
@@ -1407,6 +1481,7 @@
     });
 
     currentService = "stars";
+    hideDemoNote("stars");
     showTargetField("Qabul qiluvchi username", "Telegram username");
 
     if (amountLabel) {
@@ -1424,6 +1499,14 @@
   const NO_PRICE_NOTE =
     "Narx hali belgilanmagan, hozircha to‘lov olinmaydi.";
 
+  function boostPriceNote() {
+    const price = Number(catalog?.boost_price_uzs || 0);
+
+    return catalog?.boost_payment === "balance" && price > 0
+      ? "1 ta Boost narxi: " + formatMoney(price)
+      : NO_PRICE_NOTE;
+  }
+
   function openOrderForm(serviceId, description, onAction, showAmount = false) {
     if (!isAuthenticated) {
       showToast("Buyurtma uchun Mini App'ni Telegram ichidan oching.");
@@ -1437,7 +1520,7 @@
 
     openModal({
       title: services[serviceId].title,
-      description: serviceId === "boost" ? description + "\n" + NO_PRICE_NOTE : description,
+      description: serviceId === "boost" ? description + "\n" + boostPriceNote() : description,
       symbol: services[serviceId].symbol,
       serviceId,
       actionLabel: "Buyurtma berish",
@@ -1446,6 +1529,7 @@
     });
 
     currentService = serviceId;
+    hideDemoNote(serviceId);
 
     return true;
   }
@@ -1770,7 +1854,9 @@
     return JSON.stringify([
       isServiceAvailable(serviceId),
       serviceId === "premium" ? catalog?.premium_options : null,
-      serviceId === "gift" ? catalog?.gifts : null
+      serviceId === "gift" ? catalog?.gifts : null,
+      serviceId === "boost" ? boostPriceNote() : null,
+      catalog?.[serviceId + "_payment"] || null
     ]);
   }
 

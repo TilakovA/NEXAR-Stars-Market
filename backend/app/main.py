@@ -20,17 +20,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import get_settings
 from .database import get_db, init_db, SessionLocal
-from .models import User, Order, UserAdminState, AdminSetting
+from .models import User, Order, UserAdminState, AdminSetting, PremiumDelivery
 from .admin_api import router as admin_router, read_catalog_config
 from .premium_emoji import router as premium_emoji_router
 from .gift_stickers import router as gift_stickers_router
-from . import gifts, payments, premium_payments
+from . import gifts, payments, premium_delivery, premium_payments
 from .rate_limit import RateLimiter
 from .schemas import TelegramAuthRequest, OrderCreate, TopupCreate
 from .security import validate_telegram_init_data, TelegramAuthError
 from .bot import (
     bot, dp, setup_commands, notify_order_created,
-    notify_manual_premium_order,
+    notify_manual_premium_order, notify_manual_paid_order,
 )
 from .telegram_profile import USERNAME_RE, fetch_profile
 
@@ -46,11 +46,13 @@ async def lifespan(app: FastAPI):
 
     bot_task = asyncio.create_task(dp.start_polling(bot))
     gift_task = asyncio.create_task(gifts.reconcile_forever(bot))
+    premium_task = asyncio.create_task(premium_delivery.reconcile_forever(bot))
 
     try:
         yield
     finally:
         gift_task.cancel()
+        premium_task.cancel()
         await dp.stop_polling()
         await bot_task
 
@@ -448,6 +450,10 @@ async def catalog(
         "premium_options": premium_options,
         # Mini App shunga qarab xariddan oldin tasdiq so'raydi.
         "premium_payment": "balance",
+        "stars_payment": "balance",
+        # Boost narxi admin panelda kiritilgan bo'lsagina pul yechiladi.
+        "boost_price_uzs": config["boost_price_uzs"],
+        "boost_payment": "balance" if config["boost_price_uzs"] > 0 else None,
         "gifts": active_gifts,
         "products": [
             {
@@ -490,24 +496,27 @@ async def create_order(
     for limiter in order_limits:
         limiter.check(user.telegram_id)
 
-    amount = 0
-    status = "pending"
-    note = None
-
     if payload.product == "stars":
-        amount = payload.quantity * settings.stars_price_uzs
-        status = "pending_payment"
-        note = (
-            "To‘lov provayderi va yetkazib "
-            "berish integratsiyasi ulanmagan."
+        if settings.stars_price_uzs <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Stars hozircha sotilmayapti.",
+            )
+
+        return await paid_manual_order(
+            db,
+            user,
+            payload,
+            price=payload.quantity * settings.stars_price_uzs,
+            note="Telegram Stars: balansdan to‘landi, admin yetkazadi.",
         )
 
     elif payload.product == "premium":
         config = await read_catalog_config(db)
-        months = str(payload.duration_months)
+        months = payload.duration_months
 
         price = int(
-            config["premium_prices"].get(months, 0)
+            config["premium_prices"].get(str(months), 0)
         )
 
         if price <= 0:
@@ -516,25 +525,49 @@ async def create_order(
                 detail="Bu Premium muddati hozircha mavjud emas.",
             )
 
+        # rollback'dan keyin ORM obyektini o'qib bo'lmaydi.
+        customer = (user.telegram_id, user.username, user.first_name)
+
+        # Pul yechishdan oldin: avto yuborsa bo'ladimi?
+        recipient_id, manual_reason = await premium_delivery.plan(
+            db, bot, user, payload.target, months
+        )
+
+        def delivery(order_id: int):
+            return PremiumDelivery(
+                order_id=order_id,
+                recipient_telegram_id=recipient_id,
+                months=months,
+                star_count=premium_delivery.STAR_COSTS[months],
+                state="sending",
+            )
+
         # Narx balansdan yechiladi, pul yetmasa buyurtma ochilmaydi.
         order, created = await premium_payments.purchase(
             db,
             user,
             price=price,
             target=payload.target,
-            months=payload.duration_months,
+            note=f"Telegram Premium muddati: {months} oy.",
             request_id=payload.request_id,
+            attach=delivery if recipient_id is not None else None,
         )
 
         if created:
-            await notify_order_created(user.telegram_id, order)
-            await notify_manual_premium_order(
-                order=order,
-                customer_telegram_id=user.telegram_id,
-                customer_username=user.username,
-                customer_name=user.first_name,
-                months=payload.duration_months,
-            )
+            await notify_order_created(customer[0], order)
+
+            if recipient_id is not None:
+                await premium_delivery.run(bot, order.id)
+                await db.refresh(order)
+            else:
+                await notify_manual_premium_order(
+                    order=order,
+                    customer_telegram_id=customer[0],
+                    customer_username=customer[1],
+                    customer_name=customer[2],
+                    months=months,
+                    reason=manual_reason,
+                )
 
         return order_response(order)
 
@@ -568,21 +601,31 @@ async def create_order(
         )
         return order_response(order)
 
-    elif payload.product == "boost":
-        note = f"Boost miqdori: {payload.quantity}."
-        note += (
-            " To‘lov provayderi va yetkazib berish "
-            "integratsiyasi ulanmagan."
+    # Qolgani: Boost.
+    config = await read_catalog_config(db)
+    unit_price = config["boost_price_uzs"]
+
+    if unit_price > 0:
+        return await paid_manual_order(
+            db,
+            user,
+            payload,
+            price=unit_price * payload.quantity,
+            note=f"Boost miqdori: {payload.quantity}.",
         )
 
+    # Boost narxi hali belgilanmagan: pul olinmaydi.
     order = Order(
         user_id=user.id,
         product=payload.product,
         target=payload.target,
         quantity=payload.quantity,
-        amount_uzs=amount,
-        status=status,
-        note=note,
+        amount_uzs=0,
+        status="pending",
+        note=(
+            f"Boost miqdori: {payload.quantity}. To‘lov provayderi va "
+            "yetkazib berish integratsiyasi ulanmagan."
+        ),
     )
 
     db.add(order)
@@ -590,6 +633,48 @@ async def create_order(
     await db.refresh(order)
 
     await notify_order_created(user.telegram_id, order)
+
+    return order_response(order)
+
+
+async def paid_manual_order(
+    db: AsyncSession,
+    user: User,
+    payload: OrderCreate,
+    *,
+    price: int,
+    note: str,
+) -> dict:
+    """Balansdan to'lanadigan, admin qo'lda bajaradigan buyurtma."""
+    # Eski (keshda qolgan) ilova tasdiq so'ramaydi va raqam yubormaydi:
+    # undan pul yechmaymiz.
+    if not payload.request_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Ilovani yopib qayta oching va yana urinib ko‘ring.",
+        )
+
+    customer = (user.telegram_id, user.username, user.first_name)
+
+    order, created = await premium_payments.purchase(
+        db,
+        user,
+        price=price,
+        product=payload.product,
+        quantity=payload.quantity,
+        target=payload.target,
+        note=note,
+        request_id=payload.request_id,
+    )
+
+    if created:
+        await notify_order_created(customer[0], order)
+        await notify_manual_paid_order(
+            order=order,
+            customer_telegram_id=customer[0],
+            customer_username=customer[1],
+            customer_name=customer[2],
+        )
 
     return order_response(order)
 

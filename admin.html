@@ -218,6 +218,23 @@
                 </div>
 
                 <div class="panel-card">
+                    <h3>Telegram Boost narxi</h3>
+                    <p class="catalog-description">1 ta Boost narxini UZSda kiriting. 0 bo‘lsa balansdan pul yechilmaydi.</p>
+                    <form id="boostCatalogForm">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>1 ta Boost (UZS)</label>
+                                <input type="number" id="boostPrice" min="0" max="100000000" step="1" placeholder="Masalan: 5000" required>
+                            </div>
+                        </div>
+                        <div class="form-footer">
+                            <small>Saqlangandan so‘ng Mini App shu narxni yechadi.</small>
+                            <button type="submit" class="primary-btn" id="saveBoostPriceBtn">Narxni saqlash</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="panel-card">
                     <h3>Yangi Gift qo‘shish</h3>
                     <form id="giftCatalogForm">
                         <div class="form-grid">
@@ -395,6 +412,6 @@
 </main>
 </div>
 <div id="toast" class="toast"></div>
-<script src="admin.js?v=6"></script>
+<script src="admin.js?v=7"></script>
 </body>
 </html>

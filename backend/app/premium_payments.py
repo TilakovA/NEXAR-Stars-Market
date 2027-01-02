@@ -1,4 +1,4 @@
-"""Premium buyurtmasining to'lovi.
+"""Balansdan to'lanadigan buyurtmalar: Premium, Stars, Boost.
 
 - Narx buyurtma ochilayotganda balansdan bitta UPDATE bilan yechiladi.
 - Bitta so'rov (request_id) bir marta yechiladi.
@@ -32,8 +32,11 @@ async def purchase(
     *,
     price: int,
     target: str,
-    months: int,
+    note: str,
     request_id: str | None,
+    product: str = "premium",
+    quantity: int = 1,
+    attach=None,
 ) -> tuple[Order, bool]:
     """(buyurtma, yangi ochildimi). Pul va buyurtma bitta tranzaksiyada."""
     # rollback'dan keyin ORM obyektini o'qib bo'lmaydi, ID'ni hozir olamiz.
@@ -59,12 +62,12 @@ async def purchase(
 
         order = Order(
             user_id=user_id,
-            product="premium",
+            product=product,
             target=target,
-            quantity=1,
+            quantity=quantity,
             amount_uzs=price,
             status="pending",
-            note=f"Telegram Premium muddati: {months} oy.",
+            note=note,
         )
         db.add(order)
         await db.flush()
@@ -72,11 +75,14 @@ async def purchase(
         db.add(OrderPayment(order_id=order.id, request_key=request_key, state="paid"))
         db.add(Transaction(
             user_id=user_id,
-            kind="premium_purchase",
+            kind=f"{product}_purchase",
             amount_uzs=price,
             status="completed",
-            external_id=f"premium:{order.id}",
+            external_id=f"{product}:{order.id}",
         ))
+        # Buyurtma bilan birga saqlanadigan yozuv (masalan, avto yuborish).
+        if attach is not None:
+            db.add(attach(order.id))
         await db.commit()
     except IntegrityError:
         await db.rollback()
@@ -112,7 +118,7 @@ async def refund(db: AsyncSession, order: Order) -> int:
     await wallet.credit(db, order.user_id, order.amount_uzs)
     db.add(Transaction(
         user_id=order.user_id,
-        kind="premium_refund",
+        kind=f"{order.product}_refund",
         amount_uzs=order.amount_uzs,
         status="completed",
         external_id=f"refund:{order.id}",

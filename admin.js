@@ -539,6 +539,7 @@ async function loadCatalog() {
         $("premiumPrice3").value = prices["3"] ?? 0;
         $("premiumPrice6").value = prices["6"] ?? 0;
         $("premiumPrice12").value = prices["12"] ?? 0;
+        $("boostPrice").value = data.boost_price_uzs ?? 0;
 
         allGifts = Array.isArray(data.gifts) ? data.gifts : [];
         renderGifts();
@@ -611,6 +612,35 @@ $("premiumCatalogForm").addEventListener("submit", async event => {
         });
 
         showToast("Premium narxlari saqlandi.");
+        await loadCatalog();
+    } catch (error) {
+        handleError(error);
+    } finally {
+        setLoading(button, false);
+    }
+});
+
+$("boostCatalogForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const price = Number($("boostPrice").value);
+
+    if (!Number.isInteger(price) || price < 0 || price > 100000000) {
+        showToast("Boost narxini to‘g‘ri kiriting.", "error");
+        return;
+    }
+
+    const button = $("saveBoostPriceBtn");
+
+    try {
+        setLoading(button, true);
+
+        await api("/catalog/boost", {
+            method: "PUT",
+            body: JSON.stringify({ price_uzs: price })
+        });
+
+        showToast("Boost narxi saqlandi.");
         await loadCatalog();
     } catch (error) {
         handleError(error);

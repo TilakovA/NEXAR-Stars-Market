@@ -496,6 +496,55 @@ class OrderPayment(Base):
 
 
 # ==========================================
+# PREMIUM'NI AVTO YUBORISH
+# ==========================================
+
+class PremiumDelivery(Base):
+    __tablename__ = "premium_deliveries"
+
+    order_id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=False,
+    )
+
+    recipient_telegram_id: Mapped[int] = mapped_column(
+        BigInteger,
+        index=True,
+    )
+
+    months: Mapped[int] = mapped_column(
+        Integer,
+    )
+
+    star_count: Mapped[int] = mapped_column(
+        Integer,
+    )
+
+    # sending | unknown | delivered | manual
+    state: Mapped[str] = mapped_column(
+        String(16),
+        default="sending",
+        index=True,
+    )
+
+    star_transaction_id: Mapped[str | None] = mapped_column(
+        String(128),
+        nullable=True,
+    )
+
+    error: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+    )
+
+
+# ==========================================
 # YORDAM CHATI
 # ==========================================
 

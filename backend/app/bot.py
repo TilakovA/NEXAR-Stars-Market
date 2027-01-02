@@ -20,7 +20,7 @@ from aiogram.types import (
 
 from sqlalchemy import select, func, update
 
-from . import premium_payments
+from . import premium_delivery, premium_payments
 from .config import get_settings
 from .database import SessionLocal, init_db
 from .models import User, Order, UserAdminState, AdminSetting, SupportMessage
@@ -207,6 +207,7 @@ async def notify_manual_premium_order(
     customer_username: str | None,
     customer_name: str,
     months: int = 1,
+    reason: str | None = None,
 ):
     username = (customer_username or "").strip().lstrip("@")
 
@@ -236,7 +237,9 @@ async def notify_manual_premium_order(
         f"💰 Summa: {order.amount_uzs:,} so‘m\n"
         f"📦 Tarif: {months} oy\n"
         "✅ TO‘LANDI: mijoz balansidan yechildi.\n"
-        "📍 Holat: ⏳ Admin tomonidan bajarilishi kerak.\n\n"
+        "📍 Holat: ⏳ Admin tomonidan bajarilishi kerak.\n"
+        + (f"⚠️ Sabab: {html.escape(reason)}\n" if reason else "")
+        + "\n"
         "Premiumni mijozga olib bergach, admin paneldan "
         "buyurtmani bajarilgan deb belgilang."
     )
@@ -253,6 +256,64 @@ async def notify_manual_premium_order(
             logging.exception(
                 "Premium buyurtmasini adminga yuborib bo‘lmadi."
             )
+
+
+async def notify_manual_paid_order(
+    order,
+    customer_telegram_id: int,
+    customer_username: str | None,
+    customer_name: str,
+):
+    """Balansdan to'langan Stars yoki Boost buyurtmasi: admin bajaradi."""
+    username = (customer_username or "").strip().lstrip("@")
+
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", username):
+        contact_url = f"https://t.me/{username}"
+    else:
+        contact_url = f"tg://user?id={customer_telegram_id}"
+
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="👤 Mijozga yozish", url=contact_url)]
+        ]
+    )
+
+    if order.product == "stars":
+        title = "⭐ <b>YANGI STARS BUYURTMASI</b>"
+        details = (
+            f"🎯 Qabul qiluvchi: @{html.escape(str(order.target))}\n"
+            f"⭐ Miqdor: {order.quantity}\n"
+        )
+    else:
+        title = "🚀 <b>YANGI BOOST BUYURTMASI</b>"
+        details = (
+            f"🔗 Havola: {html.escape(str(order.target))}\n"
+            f"🚀 Miqdor: {order.quantity}\n"
+        )
+
+    message_text = (
+        f"{title}\n\n"
+        f"🆔 Buyurtma: #{order.id}\n"
+        f"🆔 Telegram ID: <code>{customer_telegram_id}</code>\n"
+        f"📱 Username: @{html.escape(username or 'yo‘q')}\n"
+        f"👤 Xaridor: {html.escape(customer_name or 'Telegram user')}\n"
+        f"{details}"
+        f"💰 Summa: {order.amount_uzs:,} so‘m\n"
+        "✅ TO‘LANDI: mijoz balansidan yechildi.\n\n"
+        "Bajargach, admin paneldan buyurtmani yakunlang. "
+        "Bekor qilsangiz, pul mijozga qaytadi."
+    )
+
+    for admin_id in settings.admins:
+        try:
+            await bot.send_message(
+                chat_id=admin_id,
+                text=message_text,
+                parse_mode="HTML",
+                reply_markup=keyboard,
+            )
+        except Exception:
+            logging.exception("Buyurtmani adminga yuborib bo‘lmadi.")
 
 
 async def notify_order_status_changed(
@@ -1005,7 +1066,9 @@ async def reject_test_confirm(callback: CallbackQuery):
                 Order.status.in_([
                     "pending",
                     "pending_payment",
-                ])
+                ]),
+                # Avto yuborilayotgan Premium'ga tegilmaydi.
+                Order.id.not_in(premium_delivery.open_order_ids()),
             )
             .order_by(Order.id)
             .with_for_update()
