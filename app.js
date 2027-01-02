@@ -214,10 +214,8 @@
     }
   } catch (_) {}
 
-  $("themeToggle")?.addEventListener("click", () => {
-    document.body.classList.toggle("dark");
-
-    const isDark = document.body.classList.contains("dark");
+  function toggleTheme() {
+    const isDark = document.body.classList.toggle("dark");
 
     try {
       localStorage.setItem("nexar-theme", isDark ? "dark" : "light");
@@ -229,6 +227,33 @@
         tg.setBackgroundColor(isDark ? "#111c30" : "#ffffff");
       }
     } catch (_) {}
+  }
+
+  let themeSwitches = 0;
+
+  $("themeToggle")?.addEventListener("click", () => {
+    const root = document.documentElement;
+
+    // Kartalar alohida kechikmasin: hammasi bir vaqtda almashadi.
+    root.classList.add("theme-switching");
+    themeSwitches += 1;
+
+    const finish = () => {
+      themeSwitches -= 1;
+      if (!themeSwitches) root.classList.remove("theme-switching");
+    };
+
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (document.startViewTransition && !calm) {
+      // Eski ko‘rinish yangisiga silliq singib o‘tadi.
+      const transition = document.startViewTransition(toggleTheme);
+      transition.ready.catch(() => {});
+      transition.finished.then(finish, finish);
+    } else {
+      toggleTheme();
+      requestAnimationFrame(() => requestAnimationFrame(finish));
+    }
   });
 
   // ==========================================

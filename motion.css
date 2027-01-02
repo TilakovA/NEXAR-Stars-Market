@@ -122,6 +122,22 @@ html.nx-motion .modal-backdrop.nx-leaving .modal {
   animation: nx-sheet-out .22s ease forwards;
 }
 
+/* ---------- Kunduzgi va tungi rejim ---------- */
+
+/* Almashish paytida elementlar alohida-alohida o‘zgarmaydi (aks holda
+   xizmat kartalarining soyasi orqada qolib ketadi) */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after { transition: none !important; }
+
+::view-transition { pointer-events: none; }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: .32s;
+  animation-timing-function: ease;
+}
+
 @keyframes nx-page { from { opacity: 0; transform: translateX(var(--nx-shift, 16px)); } }
 @keyframes nx-rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes nx-fade { from { opacity: 0; } }
